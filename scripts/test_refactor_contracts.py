@@ -37,9 +37,13 @@ class RefactorContracts(unittest.TestCase):
             encoding='utf-8'))['master-data']['geoSeed']['load']
         self.assertTrue(load('staging')['samples'])
         self.assertFalse(load('dev')['samples'])
-        # New Dev never loads geography on upgrade. Staging does only for a one-time cutover into an
-        # empty master_data (11 Nov 2026; 8 Dec 2026, Gen1 codes); a follow-up sets it back to false.
-        self.assertFalse(load('dev')['geo'])
+        # Neither loads geography or code lists on upgrade. Staging's one-time cutover loads ran on
+        # 11 Nov 2026 and 9 Dec 2026 (Gen1 codes). Code lists stay off because the pack loader compares
+        # value attributes exactly: values carrying the API hook's mds_id never match the pack, so a
+        # re-load would publish a new version of every list on every delivery.
+        for env in ('dev', 'staging'):
+            self.assertFalse(load(env)['geo'], env)
+            self.assertFalse(load(env)['codelists'], env)
 
     def test_seed_image_is_the_recorded_eth_oan_build(self):
         # The newest release-train manifest that records the seed image.

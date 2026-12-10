@@ -70,7 +70,11 @@ master-data:
   # the ETH-OAN pack with Gen1's own codes for the geography (#97) and the code lists (#94). As on
   # 10 Nov, before this is merged master_data is renamed to master_data_archive_20261208 and an empty
   # master_data is created, so this upgrade is a first load of geography, code lists and samples,
-  # published at once. A follow-up sets geo and codelists back to false.
+  # published at once. It ran on 9 Dec 2026 (commons-services revision 63); the next delivery
+  # (revision 64, 10 Dec) reported geography version 2 in effect (21,272 units). The Master Data
+  # API Deployment had been paused with kubectl since 2 Dec, so that load ran on the API image
+  # without the COSS hook and its values carry no mds_id; the rollout was resumed on 10 Dec.
+  # geo and codelists are false again, as after 11 Nov.
   geoSeed:
     # Boundary GeoJSON lives in the Commons object store, now Garage (commons-base 2.3.4): in-cluster Service.
     objectStore:
@@ -84,12 +88,14 @@ master-data:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/eoan/openg2p-data/master-data-db-seed
       # The build New Dev runs (charts/openg2p-commons-services/values.yaml, oan-seed-pinner 9353e54).
       tag: 1.0.2-develop.18@sha256:9266c06d44b515c5143186a8c1fff43bd1510b6ae51802f550793a0dc0192f37
-    # One-time first load into the empty master_data (see above): geography, code lists and
-    # samples. Afterwards geo and codelists go back to false: the COSS mds extensions and client
-    # data edit the pack lists in place, and a re-load on upgrade would re-publish the pack over them.
+    # Samples only. Geography: the cutover is done. Code lists: off, as on New Dev (#316): the
+    # COSS mds extensions and client data edit the pack lists in place, and a re-load would
+    # re-publish the pack over them. Also, the loader compares value attributes exactly, and values
+    # carry the hook's mds_id, which the pack does not have, so every list would differ from the
+    # pack and get a new published version on every delivery.
     load:
-      geo: true
-      codelists: true
+      geo: false
+      codelists: false
       samples: true
   masterDataUi:
     # COSS mds UI (github.com/Centre-for-Open-Societal-Systems/mds): upstream master-data-ui 0.0.0-develop.130 source plus the repo's ui/overrides,
