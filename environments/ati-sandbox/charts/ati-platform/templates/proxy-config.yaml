@@ -1,0 +1,173 @@
+{{- include "ati.proxy.validate" . -}}
+{{- $p := .Values.proxy -}}
+{{- $infra := .Values.infraNamespace -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: haproxy-config
+  namespace: {{ $p.namespace }}
+  labels: {app.kubernetes.io/name: haproxy, app.kubernetes.io/part-of: db-proxy}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "HAProxy config (values proxy) — PostgreSQL :5432 read-write (primary), :5433 read-only (replica, primary as fallback), each to port {{ $p.postgres.port }} on the chosen VM{{ if $p.commonsDb.enabled }}; Commons :{{ $p.commonsDb.rwPort }}/:{{ $p.commonsDb.roPort }} to port {{ $p.commonsDb.port }}{{ end }}{{ range $p.servers }}; {{ .name }} :{{ .rwPort }}/:{{ .roPort }} to port {{ .port }}{{ end }}{{ if $p.garage.enabled }}; Garage S3 :3900/:9000{{ end }}; :8404 stats + /metrics"
+data:
+  haproxy.cfg: |
+    global
+      log stdout format raw local0 info
+      maxconn 4000
+      # On restart, close pooled DB connections after 30 s instead of waiting for them forever.
+      hard-stop-after 30s
+
+    defaults
+      mode tcp
+      log global
+      option tcplog
+      # Log failed/aborted connections only — pools reconnect a lot under load.
+      option dontlog-normal
+      timeout connect 5s
+      # Long on purpose: app pools keep idle connections open and HAProxy must not cut them; dead peers are caught by
+      # TCP keepalive instead.
+      timeout client 24h
+      timeout server 24h
+      timeout check 3s
+      option clitcpka
+      option srvtcpka
+
+    frontend stats
+      mode http
+      bind :8404
+      option dontlog-normal
+      monitor-uri /healthz
+      http-request use-service prometheus-exporter if { path /metrics }
+      stats enable
+      stats uri /stats
+      stats refresh 10s
+
+    # PostgreSQL. HAProxy picks the VM (role check :8008) and sends the connection to port {{ $p.postgres.port }} on it:
+    # 6432 = PgBouncer on that VM (pools, then PostgreSQL on the same VM), 5432 = PostgreSQL itself (values proxy.postgres.port).
+    # 5432 — READ-WRITE. Always the server that says it is the primary.
+    frontend pg_rw
+      bind :5432
+      default_backend pg_primary
+
+    # 5433 — READ-ONLY. The replica; the primary only while no replica is healthy.
+    frontend pg_ro
+      bind :5433
+      use_backend pg_replica if { nbsrv(pg_replica) gt 0 }
+      default_backend pg_primary
+
+    # Both hosts in both backends; the role check (:8008) decides which is which, so the ports follow a promotion. The
+    # role check also answers 503 while the VM's PgBouncer is down (hosts/pg/pg-role-check.py, POOLER_PORT).
+    # `balance first` sends everything to ONE healthy server; a server that changes role is marked down and its
+    # sessions are closed.
+    backend pg_primary
+      balance first
+      option httpchk
+      http-check send meth GET uri /primary
+      http-check expect status 200
+      default-server inter 2s fall 3 rise 2 on-marked-down shutdown-sessions
+      server {{ $p.postgres.primary }} {{ $p.postgres.primary }}.{{ $infra }}.svc.cluster.local:{{ $p.postgres.port }} check port 8008
+      server {{ $p.postgres.replica }} {{ $p.postgres.replica }}.{{ $infra }}.svc.cluster.local:{{ $p.postgres.port }} check port 8008
+
+    backend pg_replica
+      balance first
+      option httpchk
+      http-check send meth GET uri /replica
+      http-check expect status 200
+      default-server inter 2s fall 3 rise 2 on-marked-down shutdown-sessions
+      server {{ $p.postgres.replica }} {{ $p.postgres.replica }}.{{ $infra }}.svc.cluster.local:{{ $p.postgres.port }} check port 8008
+      server {{ $p.postgres.primary }} {{ $p.postgres.primary }}.{{ $infra }}.svc.cluster.local:{{ $p.postgres.port }} check port 8008
+    {{- if $p.commonsDb.enabled }}
+    {{- $c := $p.commonsDb }}
+
+    # Commons' PostgreSQL ({{ $c.server }}), a separate server from the registry DB. Service db-proxy/commons-db maps
+    # 5432 -> {{ $c.rwPort }} (read-write) and 5433 -> {{ $c.roPort }} (read-only: the replica if there is one, else the primary),
+    # each to port {{ $c.port }} on the VM (values proxy.commonsDb.port).
+    frontend commons_rw
+      bind :{{ $c.rwPort }}
+      default_backend commons_primary
+
+    frontend commons_ro
+      bind :{{ $c.roPort }}
+      {{- if $c.replica }}
+      use_backend commons_replica if { nbsrv(commons_replica) gt 0 }
+      {{- end }}
+      default_backend commons_primary
+
+    backend commons_primary
+      balance first
+      option httpchk
+      http-check send meth GET uri /primary
+      http-check expect status 200
+      default-server inter 2s fall 3 rise 2 on-marked-down shutdown-sessions
+      server {{ $c.server }} {{ $c.server }}.{{ $infra }}.svc.cluster.local:{{ $c.port }} check port 8008
+      {{- if $c.replica }}
+      server {{ $c.replica }} {{ $c.replica }}.{{ $infra }}.svc.cluster.local:{{ $c.port }} check port 8008
+
+    backend commons_replica
+      balance first
+      option httpchk
+      http-check send meth GET uri /replica
+      http-check expect status 200
+      default-server inter 2s fall 3 rise 2 on-marked-down shutdown-sessions
+      server {{ $c.replica }} {{ $c.replica }}.{{ $infra }}.svc.cluster.local:{{ $c.port }} check port 8008
+      {{- end }}
+    {{- end }}
+    {{- range $p.servers }}
+    {{- $id := printf "srv_%s" (.name | replace "-" "_") }}
+
+    # {{ .name }}: {{ .description | default "PostgreSQL" }}. Server {{ .server }}{{ if .replica }}, replica {{ .replica }}{{ end }}.
+    # Service db-proxy/{{ .name }} maps 5432 -> {{ .rwPort }} (read-write) and 5433 -> {{ .roPort }} (read-only: {{ if .replica }}the replica, the primary while it is unhealthy{{ else }}the same server, no replica{{ end }}),
+    # each to port {{ .port }} on the VM (values proxy.servers).
+    frontend {{ $id }}_rw
+      bind :{{ .rwPort }}
+      default_backend {{ $id }}_primary
+
+    frontend {{ $id }}_ro
+      bind :{{ .roPort }}
+      {{- if .replica }}
+      use_backend {{ $id }}_replica if { nbsrv({{ $id }}_replica) gt 0 }
+      {{- end }}
+      default_backend {{ $id }}_primary
+
+    backend {{ $id }}_primary
+      balance first
+      option httpchk
+      http-check send meth GET uri /primary
+      http-check expect status 200
+      default-server inter 2s fall 3 rise 2 on-marked-down shutdown-sessions
+      server {{ .server }} {{ .server }}.{{ $infra }}.svc.cluster.local:{{ .port }} check port 8008
+      {{- if .replica }}
+      server {{ .replica }} {{ .replica }}.{{ $infra }}.svc.cluster.local:{{ .port }} check port 8008
+
+    backend {{ $id }}_replica
+      balance first
+      option httpchk
+      http-check send meth GET uri /replica
+      http-check expect status 200
+      default-server inter 2s fall 3 rise 2 on-marked-down shutdown-sessions
+      server {{ .replica }} {{ .replica }}.{{ $infra }}.svc.cluster.local:{{ .port }} check port 8008
+      server {{ .server }} {{ .server }}.{{ $infra }}.svc.cluster.local:{{ .port }} check port 8008
+      {{- end }}
+    {{- end }}
+    {{- if $p.garage.enabled }}
+
+    # 3900 — Garage S3 (OpenG2P's name commons-garage:3900); 9000 — the same, for clients that still use the MinIO
+    # address commons-minio:9000. Every Garage node serves the whole cluster; a node whose /health (:3903) fails is
+    # skipped. TCP pass-through, so S3 signatures and the Host header reach Garage untouched.
+    frontend garage_s3
+      bind :3900
+      bind :9000
+      default_backend garage_nodes
+
+    # (not named like the frontend: HAProxy 3.3 refuses a frontend and a backend with the same name)
+    backend garage_nodes
+      balance leastconn
+      option httpchk
+      http-check send meth GET uri /health
+      http-check expect status 200
+      default-server inter 2s fall 3 rise 2 on-marked-down shutdown-sessions
+      {{- range $p.garage.nodes }}
+      server {{ . }} {{ . }}.{{ $infra }}.svc.cluster.local:3900 check port 3903
+      {{- end }}
+    {{- end }}

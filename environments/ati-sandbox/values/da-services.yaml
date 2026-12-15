@@ -1,0 +1,61 @@
+# DA services (Frappe) on ATI's oan-cluster: release `da-services`, namespace `da-app`. No secrets here (Rancher shows
+# these values). Same releases as the develop services cluster (da-services, da-services-gateway, da-app-ui in namespace
+# da-app); DA-APP.md lists the differences. Not the DA registry (release da-registry, namespace da-registry, install/da.sh).
+#
+# Chart: oan-da-services, pinned in environments/ati/oan-da-services.chart ("<version> <sha256>"), from oan-helm's staging
+# channel (repository/staging/). The staging chart pins its own image tag (frappe.image.tag), so it is not set here.
+# Values: values/domain.yaml FIRST, then values/hosts/da-services.yaml, then this file (install/da-app.sh). This chart
+# builds only its login options from global.baseDomain; the site's hosts are written out below: change them with the domain.
+#
+# DATABASE (DB-SETUP.md, "service-db"), as A2C and grievance: oan-service-db-01 (10.1.165.205, PostgreSQL 16) through
+#   service-db.db-proxy.svc.cluster.local:5432 (read-write) -> HAProxy -> PgBouncer :6432 on .205 (session pooling)
+# The create-site job signs in as `postgres` and creates the site's own database and user.
+#
+# Needed in namespace da-app before an install (install/da-app.sh checks them):
+#   oan-frappe-common-db (key `password`): the service-db `postgres` password; the same Secret as a2c/oan-frappe-common-db
+#                        (install/da-app.sh copies it from there when it is missing).
+#   ecr-creds:           written by ati-platform once `da-app` is in ecr.namespaces (values/ati-platform.yaml).
+# The chart generates and keeps its own Secrets (oan-da-services-admin, oan-da-services-jwt).
+#
+# STORAGE. Every Frappe Pod mounts the `sites` volume, so it must be ReadWriteMany: harvester-rwx (as A2C, grievance).
+
+frappe:
+  # ATI nodes have no ECR role: pull with ati-platform's ecr-creds.
+  imagePullSecrets:
+  - name: ecr-creds
+
+  # oan-service-db-01 through the ATI database proxy (ati-platform db-proxy/service-db).
+  dbHost: service-db.db-proxy.svc.cluster.local
+  dbPort: 5432
+  dbRootUser: postgres
+
+  nginx:
+    environment:
+      # The desk host (values/da-services-gateway.yaml desk.host) is not the site name, so nginx names the site itself.
+      frappeSiteNameHeader: da-services-sandbox-oan.ati.gov.et
+      # Trust X-Forwarded-For from the RKE2 pod network (APISIX and the Istio gateway in front of nginx).
+      upstreamRealIPAddress: 10.42.0.0/16
+
+  persistence:
+    worker:
+      storageClass: nfs-csi   # SANDBOX: nfs-csi (RWX, NFS on the VM); prod: harvester-rwx
+
+  # Redis holds only cache and job queues: no volume. New Harvester RWO volumes did not mount after the node rebuild
+  # (2026-12-07, "hot-plug volume ... is not ready"); as grievance and the farmer app.
+  redis-cache:
+    master:
+      persistence:
+        enabled: false
+  redis-queue:
+    master:
+      persistence:
+        enabled: false
+
+  siteConfig:
+    values:
+      host_name: https://da-services-sandbox-oan.ati.gov.et
+
+  jobs:
+    createSite:
+      forceCreate: false
+      siteName: da-services-sandbox-oan.ati.gov.et

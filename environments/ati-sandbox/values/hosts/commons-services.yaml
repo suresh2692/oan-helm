@@ -1,0 +1,104 @@
+# Web addresses of release `commons-services` (openg2p-commons-services 1.0.0-dev.58): the chart writes <name>.<baseDomain>,
+# ATI's names are <name>-oan.<baseDomain> (values/domain.yaml). Written by tools/hosts-values.rb from the chart's
+# own defaults; re-run it after a chart version or hostSuffix change, do not edit by hand. Only values that change
+# what the chart renders. The install script passes this file after values/domain.yaml, before values/commons-services.yaml.
+global:
+  keycloakBaseUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
+  aweHostname: awe-sandbox-oan.{{ .Values.global.baseDomain }}
+  staffPortalApiHostname: staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}
+  staffPortalHostname: staff-portal-sandbox-oan.{{ .Values.global.baseDomain }}
+  keycloakExternalIssuerUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff
+  masterDataHostname: master-data-ui-sandbox-oan.{{ .Values.global.baseDomain }}
+  masterDataUiHostname: master-data-ui-sandbox-oan.{{ .Values.global.baseDomain }}
+  odkHostname: odk-central-sandbox-oan.{{ .Values.global.baseDomain }}
+  agentPortalApiHostname: agent-iam-sandbox-oan.{{ .Values.global.baseDomain }}
+master-data:
+  masterDataAPI:
+    hostname: master-data-sandbox-oan.{{ .Values.global.baseDomain }}
+  masterDataUi:
+    envVars:
+      IAM_URL: https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}
+odk-central:
+  backend:
+    envVars:
+      OIDC_ISSUER_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff
+keymanager:
+  hostname: keymanager-sandbox-oan.{{ tpl .Values.global.baseDomain $ }}
+openg2p-iam-service:
+  iamStaffUi:
+    hostname: iam-staff-ui-sandbox-oan.{{ .Values.global.baseDomain }}
+    envVars:
+      BACKEND_API_URL: https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}
+  global:
+    staffPortalDefaultRedirectUri: https://staff-portal-sandbox-oan.{{ .Values.global.baseDomain }}
+    keycloakApplicationUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
+    registryApplicationUrl: https://farmer-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+    iamStaffUiApplicationUrl: https://iam-staff-ui-sandbox-oan.{{ .Values.global.baseDomain }}
+    masterDataApplicationUrl: https://master-data-ui-sandbox-oan.{{ .Values.global.baseDomain }}
+    aweApplicationUrl: https://awe-sandbox-oan.{{ .Values.global.baseDomain }}
+openg2p-audit-manager:
+  global:
+    auditManagerHostname: auditmanager-sandbox-oan.{{ .Values.global.baseDomain }}
+openg2p-staff-portal-ui:
+  staffPortalUi:
+    envVars:
+      IAM_URL: https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}
+partner-management:
+  staffPortalApi:
+    envVars:
+      PARTNER_MANAGER_AUTH_DEFAULT_ISSUERS: '["https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff","http://commons-keycloak:80/realms/staff"]'
+  staffPortalUi:
+    envVars:
+      IAM_URL: https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}
+      KEYCLOAK_LOGOUT_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/logout
+      OAN_SESSION_EXPECTED_ISSUER: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff
+  global:
+    staffPortalUiHostname: partner-management-sandbox-oan.{{ .Values.global.baseDomain }}
+    partnerApiHostname: partner-management-partner-api-sandbox-oan.{{ .Values.global.baseDomain }}
+openg2p-consent-manager:
+  consentManagerApi:
+    envVars:
+      CONSENT_MANAGER_PARTNER_AUTH_ISSUER: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/partner
+  global:
+    consentManagerHostname: consent-manager-sandbox-oan.{{ .Values.global.baseDomain }}
+    consentManagerPartnerHostname: consent-manager-partner-sandbox-oan.{{ .Values.global.baseDomain }}
+keycloak-init:
+  realms:
+    staff:
+      clients:
+      - clientId: openg2p-superset
+        name: Superset
+        redirectUris: []
+        clientRoles:
+        - Admin
+      - clientId: openg2p-odk
+        name: ODK
+        redirectUris:
+        - https://{{ tpl .Values.global.odkHostname $ }}/*
+      - clientId: staff-portal
+        name: Staff Portal
+        redirectUris:
+        - https://{{ tpl .Values.global.staffPortalApiHostname $ }}/*
+        - https://{{ tpl .Values.global.staffPortalHostname $ }}/*
+      - clientId: registry-connector
+        name: Registry Connector
+        redirectUris: []
+        clientRoles:
+        - REGISTRY_CONNECTOR_ADMIN
+      - clientId: registry-connector-ui
+        name: Registry Connector UI
+        publicClient: true
+        redirectUris:
+        - https://connector-farmer-registry-sandbox-oan.{{ .Values.global.baseDomain }}/*
+        - https://connector-cropsown-registry-sandbox-oan.{{ .Values.global.baseDomain }}/*
+        - https://connector-livestock-registry-sandbox-oan.{{ .Values.global.baseDomain }}/*
+        webOrigins:
+        - https://connector-farmer-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+        - https://connector-cropsown-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+        - https://connector-livestock-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+      - clientId: da-services-backend
+        name: DA Services backend
+        redirectUris: []
+      - clientId: aggregation-layer-staff
+        name: Aggregation API staff reader
+        redirectUris: []

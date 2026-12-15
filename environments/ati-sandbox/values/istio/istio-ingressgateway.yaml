@@ -1,0 +1,26 @@
+# Istio 1.31.4 `gateway` chart. Release istio-ingressgateway, namespace istio-system.
+# Install/upgrade: install/istio.sh (plain helm, pinned version). See ISTIO.md.
+# The release name gives the Deployment/Service name istio-ingressgateway and the labels app=istio-ingressgateway,
+# istio=ingressgateway, which OpenG2P's Gateway objects select.
+replicaCount: 2
+autoscaling:
+  enabled: false
+podDisruptionBudget:
+  maxUnavailable: 1
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels: {app: istio-ingressgateway}
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {cpu: null, memory: 1024Mi}   # no CPU limit: a throttled gateway slows every request
+service:
+  # ClusterIP (2026-12-01): reachable only inside the cluster. The front door is ATI's Traefik (IngressClass traefik,
+  # LoadBalancer 10.1.165.53), which ends HTTPS and forwards plain HTTP to port 80 here. No NodePort, so nothing on the
+  # 10.1.165.0/24 network can reach the apps around Traefik. (Was NodePort 30080/30443/30521, as on openg2p-test.)
+  type: ClusterIP
+  ports:
+    - {name: status-port, port: 15021, protocol: TCP, targetPort: 15021}   # health: /healthz/ready
+    - {name: http2, port: 80, protocol: TCP, targetPort: 8080}             # OpenG2P Gateways listen on 8080

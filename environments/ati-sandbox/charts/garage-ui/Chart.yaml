@@ -1,0 +1,18 @@
+apiVersion: v2
+name: garage-ui
+description: >-
+  Read-only web view of the ATI Garage object store (Noooste/garage-ui) with the staff Keycloak login: the UI, its
+  Secrets (generated on the first install and kept), its web route on the Istio ingress Gateway, and a Job that makes
+  its Keycloak client, role, claim mapper and group. Installed after ati-platform (Service garage-admin in front of the
+  Garage VMs' admin API) and Commons (Keycloak). The Garage admin token is not a value: Secret garage-ui-admin-token,
+  made by install/garage-ui-token.sh. Values in environments/ati/values/garage-ui.yaml (GARAGE-UI.md).
+type: application
+version: 0.1.0
+appVersion: "v0.14.0"
+annotations:
+  oan.org/environment: ati
+  # Rancher (Apps → Charts, repository ati-helm): display name and the release name/namespace it offers.
+  catalog.cattle.io/display-name: Garage UI (read-only, Keycloak login)
+  catalog.cattle.io/release-name: garage-ui
+  catalog.cattle.io/namespace: infra
+  catalog.cattle.io/kube-version: ">=1.30.0-0"

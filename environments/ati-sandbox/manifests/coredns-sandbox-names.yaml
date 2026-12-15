@@ -1,0 +1,63 @@
+# SANDBOX ONLY. Cluster DNS answers every <name>-sandbox-oan.ati.gov.et with 10.1.165.208 (this VM: nginx :443 with
+# ATI's *.ati.gov.et certificate -> Istio), so the apps can call each other by their public names (Keycloak tokens,
+# Garage S3, IAM registrations) without waiting for ATI's DNS. Every other name is forwarded as before (ATI's DNS);
+# prod names (<name>-oan.ati.gov.et) are untouched. Browsers still need ATI's DNS records (or tools/sandbox-rancher.sh).
+# RKE2's own way to configure its bundled CoreDNS chart (rke2-coredns): `servers` replaces the chart's list, so the
+# first entry is RKE2's default server block unchanged (as read from the cluster on 2026-12-14).
+# Apply: kubectl apply -f environments/ati-sandbox/manifests/coredns-sandbox-names.yaml (RKE2 re-renders CoreDNS).
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: rke2-coredns
+  namespace: kube-system
+  annotations:
+    field.cattle.io/description: "SANDBOX: *-sandbox-oan.ati.gov.et -> 10.1.165.208 inside the cluster (oan-helm ati-sandbox, manifests/coredns-sandbox-names.yaml)"
+spec:
+  valuesContent: |-
+    servers:
+    - zones:
+      - zone: .
+        use_tcp: true
+      port: 53
+      plugins:
+      - name: errors
+      - name: health
+        configBlock: lameduck 10s
+      - name: ready
+      - name: kubernetes
+        parameters: in-addr.arpa ip6.arpa
+        configBlock: |-
+          pods insecure
+          fallthrough in-addr.arpa ip6.arpa
+          ttl 30
+      - name: prometheus
+        parameters: 0.0.0.0:9153
+      - name: forward
+        parameters: . /etc/resolv.conf
+      - name: cache
+        parameters: 30
+      - name: loop
+      - name: reload
+      - name: loadbalance
+    - zones:
+      - zone: ati.gov.et
+        use_tcp: true
+      port: 53
+      plugins:
+      - name: errors
+      - name: template
+        parameters: IN A ati.gov.et
+        configBlock: |-
+          match "^[a-z0-9-]+-sandbox-oan\.ati\.gov\.et\.$"
+          answer "{{ .Name }} 60 IN A 10.1.165.208"
+          fallthrough
+      - name: template
+        parameters: IN AAAA ati.gov.et
+        configBlock: |-
+          match "^[a-z0-9-]+-sandbox-oan\.ati\.gov\.et\.$"
+          rcode NOERROR
+          fallthrough
+      - name: forward
+        parameters: . /etc/resolv.conf
+      - name: cache
+        parameters: 30

@@ -1,0 +1,37 @@
+# DA services routes in APISIX on ATI's oan-cluster: release `da-services-gateway`, namespace `da-app`, chart
+# oan-da-services-gateway pinned in environments/ati/oan-da-services-gateway.chart. The chart has no defaults: every value
+# is here. Same values as develop, with the ATI names.
+#
+# Path of a request: ATI's edge -> Traefik (HTTPS ends here, *.ati.gov.et certificate) -> Istio ingress gateway ->
+# ati-platform route (values/ati-platform.yaml ingress.routes) -> api6-gateway/apisix-gateway:80 -> these routes ->
+# the da-services Frappe Services in this namespace. No `tls`: TLS ends at Traefik.
+
+ingressClassName: apisix
+
+# Rate-limit counters: the APISIX release's Redis.
+redis:
+  host: apisix-redis-master.api6-gateway.svc.cluster.local
+
+hosts:
+  - da-services-sandbox-oan.ati.gov.et
+
+# Frappe site name, sent as Host. Must equal siteName in values/da-services.yaml.
+siteName: da-services-sandbox-oan.ati.gov.et
+
+web:
+  serviceName: da-services-frappe-gunicorn
+  port: 8000
+
+# The DA app UI (values/da-app-ui.yaml) is the only browser origin.
+corsOriginRegexes:
+  - https://da-app-sandbox-oan\.ati\.gov\.et
+
+# The Frappe desk (/app) on its own host, as on develop, but not through APISIX: the chart's desk route answers only
+# requests APISIX sees as HTTPS and redirects plain HTTP, and here HTTPS ends at Traefik, so every request would loop (301
+# to itself; seen with grievance). values/ati-platform.yaml routes da-services-desk-oan straight to da-services-frappe:8080.
+desk:
+  enabled: false
+  host: da-services-desk-sandbox-oan.ati.gov.et
+  serviceName: da-services-frappe
+  port: 8080
+  allowlist: []

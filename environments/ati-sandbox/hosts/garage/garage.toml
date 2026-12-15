@@ -1,0 +1,25 @@
+# /etc/garage.toml on oan-sandbox-01 (10.1.165.208, ATI UAT sandbox). Installed by install.sh.
+# Same as prod (oan-helm ati-onprem environments/ati/hosts/garage/garage.toml.tmpl) and as the Garage that OpenG2P
+# openg2p-commons-base 2.3.4 runs in-cluster (v2.2.0, lmdb, 1 MiB blocks, consistent, zstd 1, region us-east-1),
+# except: ONE node, so replication_factor = 1 (one copy of each object; the VM is the only failure domain).
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "lmdb"
+metadata_auto_snapshot_interval = "6h"   # LMDB snapshot in metadata_dir every 6 h (recovery from a corrupt metadata DB)
+block_size = 1048576
+replication_factor = 1
+consistency_mode = "consistent"
+compression_level = 1
+
+rpc_bind_addr = "127.0.0.1:3901"             # single node: no other Garage node talks to it
+rpc_public_addr = "127.0.0.1:3901"
+rpc_secret_file = "/etc/garage/rpc_secret"   # root-only, never printed
+
+[s3_api]
+s3_region = "us-east-1"                      # what OpenG2P/OAN clients sign for
+api_bind_addr = "10.1.165.208:3900"          # pods reach it on the node IP (ufw: 10.0.0.0/8)
+
+[admin]
+api_bind_addr = "10.1.165.208:3903"          # /health (no token), /metrics (metrics_token), admin API (admin_token)
+admin_token_file = "/etc/garage/admin_token"
+metrics_token_file = "/etc/garage/metrics_token"

@@ -1,0 +1,96 @@
+# ATI UAT sandbox (`oan-sandbox`): prod's setup on one VM
+
+**What:** everything AWS staging runs on two servers (registry-qa: Commons + registries; services-qa: APISIX + Frappe
+services) on ONE ATI VM, `oan-sandbox-01` (10.1.165.208, 16 vCPU / 62 GB), set up **the same way as ATI prod**
+(`environments/ati`): same charts, versions, values, install scripts and host scripts. This folder is a copy of
+`environments/ati` (branch `ati-onprem`, 980105f3, 2026-12-08); only what "one host" forces is changed, and each change
+is marked `SANDBOX` where it is made. The prod documents (COMMONS.md, FARMER.md, PGBOUNCER.md, ...) apply as written,
+with the differences below.
+
+## Differences from prod
+
+| | Prod (`environments/ati`) | Sandbox (here) |
+|---|---|---|
+| Kubernetes | Rancher-provisioned RKE2 on Harvester, 3 masters + 5 workers | RKE2 v1.35.8 + Rancher 2.15.1 on the VM itself, installed with openg2p-deployment `automation/production` (c87f82f, the openg2p-test load-test installer), all three roles on this host |
+| Web names | `<name>-oan.ati.gov.et` | `<name>-sandbox-oan.ati.gov.et` (`values/domain.yaml` hostSuffix; `values/hosts/*` and the few names in values files follow). ATI's `*.ati.gov.et` certificate covers both |
+| Web entry | Traefik (10.1.165.53) ends HTTPS -> Istio (ClusterIP) | nginx on the VM ends HTTPS (same certificate) -> Istio ingress NodePort 30080. ati-platform's Traefik Ingress object exists but nothing reads it (no Traefik); its Gateway `istio-system/oan` is the one in use |
+| Names inside the cluster | ATI's DNS | CoreDNS answers `*-sandbox-oan.ati.gov.et` with 10.1.165.208 (`manifests/coredns-sandbox-names.yaml`, RKE2 HelmChartConfig), so the apps work before ATI's DNS has the records. Browsers still need ATI's DNS (or `ati-setup/tools/sandbox-rancher.sh`) |
+| PostgreSQL | 4 VMs: registry-db-pri/-rep, commons-db, service-db | ONE PostgreSQL 16 on the VM (`hosts/pg/servers`: `sandbox-db`), same install script, PgBouncer and role check. ati-platform keeps prod's four names, all pointing at 10.1.165.208; no replica (5433 falls back to the primary) |
+| PostgreSQL version | 16.15 | 16.16 (16.15 is gone from Ubuntu's archive) |
+| PostgreSQL sizes | dedicated VMs (`50-openg2p-primary.conf` ...) | `50-openg2p-sandbox-db.conf`: shared_buffers 6GB, max_connections 500, 8 workers: a share of a VM that also runs every app |
+| Kernel | `vm.overcommit_memory = 2` | **not set**: this VM is a Kubernetes node (kubelet wants 1; strict overcommit breaks container allocations). Huge pages 3260 for 6GB |
+| Firewall | `hosts/pg/install.sh` and Garage's `install.sh` run `ufw allow 22/tcp` | removed: on this VM it would open SSH through ATI's public NAT. ufw here (from the installer): SSH only from the oan-aws-box bastion, everything else only from 10.0.0.0/8 |
+| PgBouncer clients | ATI's server subnet 10.1.165.0/24 | the pod network 10.42.0.0/16 + the VM (pods reach the host unSNATed) |
+| Garage | 4 VMs, 3 copies, 1.9 TB | one node, replication_factor 1, 60 GB data + 10 GB metadata (`hosts/garage/`, single-node versions of prod's scripts). One copy only: back it up if the data matters |
+| Storage class | `harvester` | `nfs-csi` (default; NFS export on the VM) |
+| ECR / credentials-sync namespaces | all app namespaces | only those installed so far (values/ati-platform.yaml): add each app's namespace when it arrives |
+| Disks | per-VM volumes | one LVM VG `data` (vdb 300G + vdc 200G): pgdata 80G, rancher 120G, kubelet 30G, podlogs 20G, nfs 150G, garage-meta 10G, garage-data 60G, 30G free |
+
+## How to run things
+
+From the repository root, with a login to the sandbox open (`ati-setup/tools/ati-login.sh ati`). The control plane,
+the database host and Helm are all the same VM. Use the space-free symlink to `ati-setup/tools/ati-ssh.sh` (the
+scripts split these commands on spaces, and the repository path has one):
+
+```sh
+A=$HOME/.local/bin/ati-ssh
+REMOTE="$A ati" HELM="$A ati sudo helm --kubeconfig /etc/rancher/rke2/rke2.yaml" environments/ati-sandbox/install/<release>.sh
+CP="$A ati" DB="$A ati" environments/ati-sandbox/install/commons-secrets.sh
+hosts/pg/apply.sh sandbox-db check $A ati          # from environments/ati-sandbox
+```
+
+## Done (2026-12-14)
+
+1. Host: Postgres the prod way (`hosts/pg/apply.sh sandbox-db install`: data checksums, C.UTF-8, huge pages, generated
+   `postgres` password in /root/.openg2p, role check :8008), PgBouncer 1.22 (`hosts/pg/pgbouncer/apply.sh install`).
+2. Helm 3.22.1 (`install/helm-cli.sh`); namespaces infra, db-proxy, commons (farmer existed).
+3. `db-proxy/registry-db-admin`, `db-proxy/commons-db-admin` (`install/db-admin-secret.sh`).
+4. `ati-platform` 0.10.0 revision 1: HAProxy (Postgres + Garage), router (setup Job done), commons aliases, Gateway,
+   keycloak route, ECR CronJob (waiting for its key, below), Garage admin Service.
+5. CoreDNS sandbox names (`manifests/coredns-sandbox-names.yaml`).
+6. `commons/commons-minio` from Garage (`hosts/garage/commons-minio-secret.py`, on the VM itself); Commons Secrets
+   (`install/commons-secrets.sh`); commons-base revision 1 (Keycloak, Kafka, Redis x2).
+7. ECR: prod's read-only key (`infra/ecr-refresh-aws`, IAM user `OAN_ECR_READ`) copied from oan-cluster with the
+   user's approval (server to server, never printed); bootstrap job run; `default` ServiceAccounts patched with
+   `ecr-creds` in farmer, crop, live, da-registry, commons (ECR-PULL.md, "Add a namespace").
+8. commons-services: revision 1 failed only at the credentials-sync hook (crop, live, da-registry did not exist);
+   namespaces created, ati-platform revision 2 (their Roles + ECR), geography loaded once (`load.geo` true, then back
+   to false as prod), revision 2 `deployed`, 28 pods ready, `commons-minio` in the 4 registry namespaces.
+9. `install/db-check.sh`: commons-postgresql 5432/5433 and the router (master_data, awe, audit_manager) all reach
+   `sandbox-db` through PgBouncer (PostgreSQL sees 127.0.0.1).
+10. farmer: `install/farmer-secrets.sh`, `DRY=1 install/farmer.sh` passed; **farmer-registry revision 1 `deployed`**
+    on the first run: 7 workloads, every hook (db-seed, dci-signing, reporting views, keycloak-init, IAM registration,
+    sanity). `CHECK_FARMER=1 install/db-check.sh`: farmer_registry_user via registry-db 5432/5433 and the router ->
+    sandbox-db through PgBouncer. Every web address answers through nginx with the certificate valid.
+    VM after Commons + farmer: 8 % CPU, 36 % RAM (20.8 GB); images 47 GB of the 120 GB rancher volume.
+
+## Done (2026-12-14/15): the rest of prod's set
+
+11. Keycloak staff realm `admin`: password changed from keycloak-init's `admin`/`admin` to a generated one (Secret
+    `commons/keycloak-staff-admin`, set by a one-off Job through Keycloak's admin API; `admin`/`admin` now refused).
+    `ati-setup/tools/sandbox-rancher.sh keycloak-password` copies it.
+12. crop (1.0.0-staging.60) and DA (1.0.1-staging.1): revision 1 `deployed` on the first run.
+13. livestock (1.0.0-rc.484): revision 1 failed at its `lr-schema-migrations` hook: the migration script (in its image)
+    runs psql with `PGOPTIONS=-c client_min_messages=...`, and PgBouncer refused the sign-in ("unsupported startup
+    parameter in options"). Fix in `hosts/pg/pgbouncer/pgbouncer.ini`: `client_min_messages` added to
+    `ignore_startup_parameters` (reload only). Revision 2 `deployed`. **Prod has the same PgBouncer file and has not run
+    this hook yet (its livestock stopped at the IAM registration): apply the same line there before re-running it.**
+14. Services, prod's pinned set: namespaces a2c, grievance, farmer-app, da-app; ati-platform revision 3 (prod's 8 service
+    routes with sandbox names, ECR for the new namespaces); APISIX (`install/apisix.sh`, `apisix/`: openg2p-test's
+    oan-apisix-gateway 0.0.1-develop.2 + etcd, Gateway API CRDs v1.2.1 as prod has through Traefik, trusts
+    X-Forwarded-For from the pod network as prod); `oan-frappe-common-db` (`install/frappe-db-secret.sh`); storage
+    `harvester-rwx` -> `nfs-csi`; literal `-oan.ati.gov.et` names in values -> `-sandbox-oan`.
+15. Node pod limit: the default 110 was reached (A2C pods Pending, "Too many pods"): `--max-pods=240` in
+    `/etc/rancher/rke2/config.yaml.d/50-max-pods.yaml` (the node's pod range is a /24), rke2-server restarted.
+16. a2c (oan-a2c-service 0.0.1-staging.11) revision 2, grievance + gateway + ui, farmer-app + gateway, da-services +
+    gateway + da-app-ui: all `deployed` (2026-12-15). The SSH login dropped during the first A2C run (Helm runs through
+    it), so they were run ON the VM, detached: `install/run-on-vm.sh`. Checks through nginx: Frappe desks 200, UIs
+    200/307, a real APISIX route on each API (farmer-app, grievance, DA services) 401 = reaches Frappe.
+    VM after everything: 24 % CPU, 64 % RAM (37.5 GB).
+
+## Open
+
+- **ATI DNS records**: the 40 names in [DNS-NAMES.txt](DNS-NAMES.txt), all A -> 10.1.165.208 (rancher-sandbox-oan
+  exists). Inside the cluster they already resolve.
+- WireGuard (UDP 51820 forwarded by ATI) for team members outside ATI's network.
+- The rancher volume (container images) will need part of the VG's 30 GB free if more apps come.

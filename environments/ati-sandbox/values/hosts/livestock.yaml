@@ -1,0 +1,5 @@
+# Web addresses of release `livestock-registry` (openg2p-livestock-registry 1.0.0-rc.484): the chart writes <name>.<baseDomain>,
+# ATI's names are <name>-oan.<baseDomain> (values/domain.yaml). Written by tools/hosts-values.rb from the chart's
+# own defaults; re-run it after a chart version or hostSuffix change, do not edit by hand. Only values that change
+# what the chart renders. The install script passes this file after values/domain.yaml, before values/livestock.yaml.
+{}

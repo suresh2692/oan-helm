@@ -1,0 +1,73 @@
+# ATI (oan-cluster) values for release `commons` (chart openg2p-commons-base, pinned in ../commons-base.chart).
+# A FRESH install: values/domain.yaml + these values + the chart's defaults are everything the release gets (no saved
+# values, no --reuse-values). No secrets here: Rancher shows release values. Install: install/commons.sh base
+# (COMMONS.md), which passes values/domain.yaml first, then values/hosts/commons-base.yaml.
+#
+# Hosts: none here. Every web address is <name>-oan.<baseDomain> (values/domain.yaml), from
+# values/hosts/commons-base.yaml: keycloak-oan (also Keycloak's KC_HOSTNAME, so the token issuer), kafka-oan. The
+# chart's own Keycloak Gateway/route stay keycloak.<baseDomain> (fixed in its templates): keycloak-oan is routed by
+# ati-platform (ingress.routes).
+#
+# What differs from staging (environments/staging/values/commons-base.yaml):
+# - Traefik (10.1.165.53) -> Istio Gateway istio-system/oan (ati-platform chart);
+# - PostgreSQL is the commons-db VM (10.1.165.206), not the bundled one;
+# - object store is the 4 Garage VMs, not the bundled Garage/MinIO (ati-platform owns commons-garage/commons-minio);
+# - no SoftHSM (only eSignet and mock identity use it; both are off on ATI).
+global:
+  # External PostgreSQL. Both names are the chart defaults and already exist:
+  #   Service commons/commons-postgresql (ExternalName, ati-platform) -> db-proxy/commons-db -> commons-db VM;
+  #   Secret  commons/commons-postgresql (key postgres-password) = the VM's postgres superuser, created by
+  #   install/commons-secrets.sh before this install.
+  postgresqlHost: commons-postgresql
+  postgresqlSecret: commons-postgresql
+  postgresqlSecretKey: postgres-password
+
+postgresql:
+  enabled: false
+
+# Databases this release creates on commons-db (each with its own user and a generated password Secret).
+# A list replaces the chart's whole list: superset, mosip_esignet and mosip_mockidentitysystem are left out because
+# Superset, eSignet and the mock identity system are off on ATI. Keymanager's database is still needed.
+postgres-init:
+  databases:
+    - name: odkdb
+      user: odkuser
+      secret: odk-db-user
+      secretUserPasswordKey: odk-db-user-password
+    - name: mosip_keymgr
+      user: keymgruser
+      secret: keymgr-db-user
+      secretUserPasswordKey: keymgr-db-user-password
+    - name: keycloak
+      user: keycloakuser
+      secret: keycloak-db-user
+      secretUserPasswordKey: keycloak-db-user-password
+
+kafka:
+  controller:
+    # As staging: an explicit heap and a limit with room for the JVM (an unset heap gets OOMKilled at a 1Gi limit).
+    heapOpts: -Xmx1024m -Xms1024m
+    resources:
+      requests:
+        memory: 1536Mi
+      limits:
+        memory: 3Gi
+
+kafkaUi:
+  istio:
+    virtualservice:
+      gateway: istio-system/oan
+
+# Object store: the Garage VMs (GARAGE.md). Both off, so this release creates no commons-garage / commons-minio
+# Service, no Garage StatefulSet or init Job, and never writes Secret commons-minio (made by
+# hosts/garage/commons-minio-secret.py from the VMs' keys).
+garage:
+  enabled: false
+minio:
+  enabled: false
+
+softhsm:
+  enabled: false
+
+novu:
+  enabled: false

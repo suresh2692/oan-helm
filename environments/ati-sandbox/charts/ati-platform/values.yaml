@@ -1,0 +1,141 @@
+# Defaults only. The ATI values (VM IPs, images, namespaces) are in environments/ati/values/ati-platform.yaml.
+# Every object carries helm.sh/resource-policy: keep, so `helm uninstall` never removes the database or object-store path.
+vms: []            # [{name, ip, description, labels: {}, ports: [{name, port}]}] -> Service + EndpointSlice in namespace infra
+infraNamespace: infra
+
+proxy:
+  namespace: db-proxy
+  image: docker.io/library/haproxy:3.2.25
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 512Mi}
+  # Registry PostgreSQL: Service db-proxy/registry-db, 5432 read-write (primary) and 5433 read-only (replica). HAProxy
+  # picks the VM by its role check (:8008) and connects to `port` on it: 6432 = PgBouncer on the VM (pools, then
+  # PostgreSQL on the same VM), 5432 = PostgreSQL directly. Each VM must list that port in vms[].ports.
+  postgres:
+    primary: registry-db-pri      # names from vms
+    replica: registry-db-rep
+    port: 5432
+  # Commons' own PostgreSQL (separate server): its own HAProxy ports, Service db-proxy/commons-db (5432 RW, 5433 RO).
+  commonsDb:
+    enabled: false
+    server: commons-db          # name from vms
+    replica: ""                # empty = single server: read-only goes to it too
+    port: 5432                 # on the VM, as proxy.postgres.port
+    rwPort: 15432               # HAProxy container ports (5432/5433 are the registry DB's)
+    roPort: 15433
+  # More PostgreSQL servers (any namespace connects to them): each gets its own HAProxy ports and Service
+  # db-proxy/<name> with 5432 read-write and 5433 read-only. Per entry:
+  #   name         the Service in db-proxy (lower-case letters, digits, -)
+  #   server       the VM, from vms; replica: a second VM that streams from it ("" = single server: read-only goes to
+  #                the server too)
+  #   port         on the VM: 6432 = PgBouncer, 5432 = PostgreSQL itself (the VM must list it in vms[].ports)
+  #   rwPort, roPort  HAProxy's own container ports for it: unique, not 5432/5433/3900/9000/8404 or commonsDb's
+  #   description  shown in Rancher
+  # e.g. - {name: service-db, server: service-db, replica: "", port: 6432, rwPort: 25432, roPort: 25433, description: "..."}
+  servers: []
+  garage:
+    enabled: false
+    nodes: []                     # names from vms, each exposing s3 3900 + admin 3903
+
+commonsAliases:
+  enabled: false
+  namespace: commons
+
+# PostgreSQL router (templates/db-router*.yaml): PgBouncer, one host name for databases on different servers, chosen by
+# database name. Clients sign in with their own user; the router looks it up on that database's server. Every setting
+# is a value below; the chart also makes the router's sign-in role on each server (Job <name>-setup).
+dbRouter:
+  enabled: false
+  namespace: db-proxy
+  name: db-router
+  # edoburu/pgbouncer 1.25.2 (multi-arch index digest); it also has psql, which the setup Job uses
+  image: docker.io/edoburu/pgbouncer:v1.25.2-p0@sha256:7d7a27d9e90985cab5cf42256f5c13a3120baa4b055b69df37beb272b89b2340
+  replicas: 2
+  # The router signs in to each server as this role to look users up. The chart makes the role, its lookup function
+  # and its password (Secret <secretName>, generated on the first install and kept) itself: Job <name>-setup, after
+  # every install and upgrade.
+  auth:
+    user: pgbouncer_auth
+    secretName: db-router-auth
+  # PostgreSQL servers, by a short name:
+  #   <server>: {host: <name>, port: 5432, adminSecret: <Secret in `namespace`, key postgres-password>}
+  # adminSecret: that server's `postgres` password, for the setup Job only (install/db-admin-secret.sh makes it).
+  servers: {}
+  # Database name -> server. Short form `<db>: <server>`, or long form with PgBouncer per-database settings:
+  #   <db>: {server: <server>, pool_mode: transaction, pool_size: 20, max_db_connections: 40}
+  # A database not listed here is refused.
+  databases: {}
+  # PgBouncer's [pgbouncer] settings, under PgBouncer's own names (https://www.pgbouncer.org/config.html). Any key
+  # can be added; `<key>: null` in the environment's values removes a default. The chart sets listen_addr,
+  # listen_port, unix_socket_dir, auth_type, auth_file and auth_query itself (they are not settable).
+  pgbouncer:
+    # session: a client keeps its server connection for the whole session, so everything a direct connection can do
+    # works (prepared statements, SET, advisory locks, LISTEN): the router routes, it does not pool. A database can
+    # use transaction pooling instead through its own pool_mode (long form above).
+    pool_mode: session
+    max_client_conn: 2000
+    default_pool_size: 100
+    # anything else a client sends at connect time is refused (not silently dropped: e.g. `options` carrying a
+    # search_path), the same as PgBouncer on the VMs
+    ignore_startup_parameters: extra_float_digits
+    server_login_retry: 2
+    log_connections: 0
+    log_disconnections: 0
+    stats_period: 300
+  resources:
+    requests: {cpu: 50m, memory: 32Mi}
+    limits: {memory: 256Mi}
+  setup:
+    enabled: true
+    # how long Helm waits for the setup Job is Helm's own --timeout
+    resources:
+      requests: {cpu: 10m, memory: 16Mi}
+      limits: {memory: 64Mi}
+
+# The environment's domain, shared with every other release (environments/ati/values/domain.yaml).
+global:
+  baseDomain: ""
+
+# Web entry: Istio Gateway <namespace>/<gatewayName> for *.<global.baseDomain> + a Traefik Ingress sending
+# *.<global.baseDomain> to the Istio ingress gateway. tlsSecretName: a kubernetes.io/tls Secret in <namespace>
+# (created outside Helm); empty = Traefik's default certificate.
+ingress:
+  enabled: false
+  namespace: istio-system
+  gatewayName: oan
+  ingressClassName: traefik
+  istioService: istio-ingressgateway
+  istioPort: 80
+  tlsSecretName: ""
+  # Extra routes on the Gateway, one VirtualService each (<namespace>/<gatewayName>-<host>), for a host a chart cannot
+  # be given by values: host (first label; the route answers <host>.<global.baseDomain>), namespace, service and port
+  # of the target, why (shown in Rancher). Requests get x-forwarded-proto: https.
+  routes: []
+
+# Roles in the registry namespaces for commons-services' credentials sync (copies Secret commons-minio).
+objectStoreCredentialsRbac:
+  enabled: false
+  serviceAccount: {namespace: commons, name: commons-services-object-store-credentials}
+  namespaces: []
+
+ecr:
+  enabled: false
+  registry: ""
+  region: ap-south-1
+  awsSecretName: ecr-refresh-aws  # created outside Helm (keys AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY)
+  secretName: ecr-creds
+  namespaces: []
+  schedule: "0 */8 * * *"
+  awsCliImage: amazon/aws-cli:2.36.43
+  kubectlImage: alpine/k8s:1.35.10
+
+# The Garage admin API (:port) as Service <namespace>/<serviceName>, an EndpointSlice to the Garage VMs named in vms
+# (each must list the port in vms[].ports). For the garage-ui chart (GARAGE-UI.md), which reads the cluster's state
+# through it with a token limited to read functions.
+garageAdmin:
+  enabled: false
+  namespace: infra
+  serviceName: garage-admin
+  port: 3903
+  vms: []

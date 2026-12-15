@@ -1,0 +1,163 @@
+{{- $p := .Values.proxy -}}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: haproxy
+  namespace: {{ $p.namespace }}
+  labels: {app.kubernetes.io/name: haproxy, app.kubernetes.io/part-of: db-proxy}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "HAProxy in front of the VMs outside Kubernetes, one pod per worker. Config: ConfigMap haproxy-config."
+spec:
+  selector: {matchLabels: {app.kubernetes.io/name: haproxy}}
+  updateStrategy: {type: RollingUpdate, rollingUpdate: {maxUnavailable: 1}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: haproxy, app.kubernetes.io/part-of: db-proxy}
+      annotations:
+        # a config change rolls the pods one node at a time (HAProxy doesn't re-read its file by itself)
+        checksum/config: {{ include (print $.Template.BasePath "/proxy-config.yaml") . | sha256sum }}
+    spec:
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 99     # `haproxy` in the official image
+        runAsGroup: 99
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: haproxy
+          image: {{ $p.image }}
+          ports:
+            - {name: pg-rw, containerPort: 5432}
+            - {name: pg-ro, containerPort: 5433}
+            {{- if $p.commonsDb.enabled }}
+            - {name: commons-rw, containerPort: {{ $p.commonsDb.rwPort }}}
+            - {name: commons-ro, containerPort: {{ $p.commonsDb.roPort }}}
+            {{- end }}
+            {{- range $p.servers }}
+            - {name: rw-{{ .rwPort }}, containerPort: {{ .rwPort }}}
+            - {name: ro-{{ .roPort }}, containerPort: {{ .roPort }}}
+            {{- end }}
+            {{- if $p.garage.enabled }}
+            - {name: s3, containerPort: 3900}
+            - {name: s3-compat, containerPort: 9000}
+            {{- end }}
+            - {name: stats, containerPort: 8404}
+          readinessProbe:
+            httpGet: {path: /healthz, port: stats}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: stats}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml $p.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            # Whole directory, not subPath, so the file on disk always matches the ConfigMap.
+            - {name: config, mountPath: /usr/local/etc/haproxy, readOnly: true}
+      volumes:
+        - {name: config, configMap: {name: haproxy-config}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: registry-db
+  namespace: {{ $p.namespace }}
+  labels: {app.kubernetes.io/name: haproxy, app.kubernetes.io/part-of: db-proxy}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Registry PostgreSQL via HAProxy — :5432 READ-WRITE (primary), :5433 READ-ONLY (replica), to port {{ $p.postgres.port }} on the VM ({{ if eq (int $p.postgres.port) 6432 }}PgBouncer{{ else }}PostgreSQL{{ end }}). Uses the HAProxy on the caller's own node."
+spec:
+  selector: {app.kubernetes.io/name: haproxy}
+  trafficDistribution: PreferSameNode
+  ports:
+    - {name: tcp-postgres-rw, port: 5432, targetPort: pg-rw}
+    - {name: tcp-postgres-ro, port: 5433, targetPort: pg-ro}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: registry-db-read
+  namespace: {{ $p.namespace }}
+  labels: {app.kubernetes.io/name: haproxy, app.kubernetes.io/part-of: db-proxy}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Registry PostgreSQL READ-ONLY via HAProxy on BOTH 5432 and 5433 — for charts that set a read host but assume port 5432."
+spec:
+  selector: {app.kubernetes.io/name: haproxy}
+  trafficDistribution: PreferSameNode
+  ports:
+    - {name: tcp-postgres, port: 5432, targetPort: pg-ro}
+    - {name: tcp-postgres-ro, port: 5433, targetPort: pg-ro}
+{{- if $p.commonsDb.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: commons-db
+  namespace: {{ $p.namespace }}
+  labels: {app.kubernetes.io/name: haproxy, app.kubernetes.io/part-of: db-proxy}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Commons PostgreSQL ({{ $p.commonsDb.server }}) via HAProxy — :5432 READ-WRITE, :5433 READ-ONLY, to port {{ $p.commonsDb.port }} on the VM ({{ if eq (int $p.commonsDb.port) 6432 }}PgBouncer{{ else }}PostgreSQL{{ end }}). commons/commons-postgresql points here."
+spec:
+  selector: {app.kubernetes.io/name: haproxy}
+  trafficDistribution: PreferSameNode
+  ports:
+    - {name: tcp-postgres-rw, port: 5432, targetPort: commons-rw}
+    - {name: tcp-postgres-ro, port: 5433, targetPort: commons-ro}
+{{- end }}
+{{- range $p.servers }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .name }}
+  namespace: {{ $p.namespace }}
+  labels: {app.kubernetes.io/name: haproxy, app.kubernetes.io/part-of: db-proxy}
+  annotations:
+    {{- include "ati.keep" $ | nindent 4 }}
+    field.cattle.io/description: "{{ .description | default "PostgreSQL" }} ({{ .server }}{{ if .replica }} + replica {{ .replica }}{{ end }}) via HAProxy — :5432 READ-WRITE, :5433 READ-ONLY, to port {{ .port }} on the VM ({{ if eq (int .port) 6432 }}PgBouncer{{ else }}PostgreSQL{{ end }}). Any namespace: {{ .name }}.{{ $p.namespace }}.svc.cluster.local"
+spec:
+  selector: {app.kubernetes.io/name: haproxy}
+  trafficDistribution: PreferSameNode
+  ports:
+    - {name: tcp-postgres-rw, port: 5432, targetPort: rw-{{ .rwPort }}}
+    - {name: tcp-postgres-ro, port: 5433, targetPort: ro-{{ .roPort }}}
+{{- end }}
+{{- if $p.garage.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: garage
+  namespace: {{ $p.namespace }}
+  labels: {app.kubernetes.io/name: haproxy, app.kubernetes.io/part-of: db-proxy}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Garage S3 via HAProxy (health-checked nodes) — :3900, and :9000 for MinIO-style clients. commons/commons-garage and commons/commons-minio point here."
+spec:
+  selector: {app.kubernetes.io/name: haproxy}
+  trafficDistribution: PreferSameNode
+  ports:
+    - {name: http-s3, port: 3900, targetPort: s3}
+    - {name: http-s3-compat, port: 9000, targetPort: s3-compat}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: haproxy-metrics
+  namespace: {{ $p.namespace }}
+  labels: {app.kubernetes.io/name: haproxy-metrics, app.kubernetes.io/part-of: db-proxy}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "HAProxy stats page (/stats) and Prometheus metrics (/metrics), every pod."
+spec:
+  selector: {app.kubernetes.io/name: haproxy}
+  ports:
+    - {name: http-stats, port: 8404, targetPort: stats}

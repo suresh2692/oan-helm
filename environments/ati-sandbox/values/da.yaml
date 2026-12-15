@@ -1,0 +1,257 @@
+# DA registry on ATI's oan-cluster: release `da-registry`, namespace `da-registry` (both fixed: the database and user
+# names are made from the release name). No secrets here (Rancher shows these values).
+#
+# Chart: openg2p-da-registry, pinned in environments/ati/da-registry.chart ("<version> <sha256>"): the staging channel
+# of oan-helm (repository/staging/, Rancher repository `oan-staging`), images pinned inside the chart.
+#
+# Derived from environments/staging/values/da.yaml (main 44c32772) with: the gateway istio-system/oan; the staff and
+# partner API names staff-da / partner-da (staging: staff-da-registry / partner-da-registry), like the other ATI
+# registries; registry databases (da_registry, da_registry_idgenerator) on registry-db and the commons ones (master_data,
+# awe, audit_manager) through the router db-router (ati-platform, both in db-proxy); master_data read with the copy of
+# master-data-db-user (the chart's default Secret `master-data` exists only by hand on staging); the wait-for-database
+# image pinned by digest; ecrPullSecret off (ati-platform puts ecr-creds on the namespace's default ServiceAccount; no
+# ecr-pull-secret workaround). The chart's own alias commons-services-awe (commonsServiceAliases) is kept.
+#
+# Values: values/domain.yaml FIRST, then values/hosts/da.yaml, then this file. Every web address is
+# <name>-oan.<domain> (HOSTS.md), written here as '<name>-sandbox-oan.{{ .Values.global.baseDomain }}' and in
+# values/hosts/da.yaml (generated: the chart defaults this file does not set); the chart evaluates them when it
+# renders, so the domain is never repeated. Public names (Istio VirtualServices on istio-system/oan, each -oan):
+# da-registry (staff portal UI), staff-da (staff portal API), partner-da (partner API),
+# idgenerator-da (id generator).
+#
+# Needed in namespace da-registry before an install (install/da-secrets.sh): registry-db-admin (the registry server's
+# admin password, for the two database-creation jobs), copies from commons of commons-keycloak, master-data-db-user,
+# awe-db-user, commons-services-staff-portal, audit-manager, consent-manager, and da-keycloak-users (initial-password:
+# the first password of the Keycloak account made for each approved person; generated once, never printed). Already
+# there: ecr-creds (ati-platform), commons-minio (commons-services credentials sync).
+global:
+  keycloakBaseUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
+  keycloakRealm: staff
+  keycloakIssuerUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff
+  keycloakInternalUrl: http://commons-keycloak.commons.svc.cluster.local:80
+  keycloakExternalIssuerUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff
+  masterDataTokenUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+  postgresqlHost: db-router.db-proxy.svc.cluster.local
+  minioHost: garage-sandbox-oan.{{ .Values.global.baseDomain }}
+  minioSecure: true
+  iamServiceUrl: http://commons-services-iam-staff-portal-api.commons.svc.cluster.local
+  masterDataApiUrl: http://commons-services-master-data-api.commons.svc.cluster.local
+  partnerManagementApiUrl: http://commons-services-pm-partner-api.commons.svc.cluster.local
+  partnerManagementAdminApiUrl: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
+  consentManagerUrl: http://commons-services-cm-partner-api.commons.svc.cluster.local
+  consentManagerStaffUrl: http://commons-services-cm-api.commons.svc.cluster.local
+  auditManagerUrl: http://commons-services-auditmanager.commons.svc.cluster.local:80
+  aweHostname: awe-sandbox-oan.{{ .Values.global.baseDomain }}
+  aweBaseUrl: http://commons-services-awe.commons.svc.cluster.local
+  aweDefaultCallbackUrl: http://{{ .Release.Name }}-staff-portal-api.{{ .Release.Namespace }}.svc.cluster.local/awe/webhooks/decision
+  idGeneratorInternalUrl: http://{{ .Release.Name }}-id-generator.{{ .Release.Namespace }}.svc.cluster.local/v1
+  idGeneratorApiUrl: http://{{ .Release.Name }}-id-generator.{{ .Release.Namespace }}.svc.cluster.local/v1
+  notificationEnabled: false
+  notificationApiHostname: ''
+  notificationWsHostname: ''
+  notificationBackendUrl: ''
+  notificationWebsocketUrl: ''
+  notificationProviderUrl: ''
+  registryHostname: da-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+  idGeneratorHostname: idgenerator-da-sandbox-oan.{{ .Values.global.baseDomain }}
+  staffPortalBaseUrl: https://da-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+  masterDataDBSecret: master-data-db-user
+  masterDataDBUserPasswordKey: master-data-db-user-password
+registry:
+  dbSeed:
+    enabled: true
+  keycloak-init:
+    keycloak:
+      url: http://commons-keycloak.commons.svc.cluster.local:80
+    enabled: true
+  postgres-init:
+    postgresql:
+      host: registry-db.db-proxy.svc.cluster.local
+      existingSecret: registry-db-admin
+    enabled: true
+  idgenerator:
+    postgres-init:
+      postgresql:
+        host: registry-db.db-proxy.svc.cluster.local
+        existingSecret: registry-db-admin
+    idGenerator:
+      hostname: '{{ tpl .Values.global.idGeneratorHostname $ }}'
+      istio:
+        virtualservice:
+          host: '{{ tpl .Values.global.idGeneratorHostname $ }}'
+          gateway: istio-system/oan
+        gateway:
+          host: '{{ tpl .Values.global.idGeneratorHostname $ }}'
+      postgresCheckerInit: &id001
+        image:
+          repository: jbergknoff/postgresql-client
+          pullPolicy: IfNotPresent
+          tag: latest@sha256:45e175ebb700cfd46e23a610477c3576550055ef40c394e663623946a5eced39
+    enabled: true
+  staffUi:
+    enabled: true
+    iamPublicUrl: https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}
+    envVars:
+      COOKIE_DOMAIN: .{{ .Values.global.baseDomain }}
+      IAM_URL: https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}
+      KEYCLOAK_LOGOUT_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/logout
+      NOTIFICATION_BACKEND_URL: ''
+      NOTIFICATION_WEBSOCKET_URL: ''
+      APP_URL: https://da-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+      REDIRECT_URL: https://da-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+    istio:
+      virtualservice:
+        gateway: istio-system/oan
+        host: da-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+      gateway:
+        host: da-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+    hostname: da-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+    partnerIngestUrl: https://partner-da-sandbox-oan.{{ .Values.global.baseDomain }}/partner/ingest_data?data_model=dcivc
+  staffApi:
+    enabled: true
+    envVars:
+      REGISTRY_STAFF_PORTAL_API_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
+      REGISTRY_CORE_REGISTRANT_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
+      REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME: registry-db.db-proxy.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_STAFF_PORTAL_API_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name }}-staff-portal-api.{{ .Release.Namespace
+        }}.svc.cluster.local/awe/webhooks/decision
+      REGISTRY_STAFF_PORTAL_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager.commons.svc.cluster.local:80
+      COMMON_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
+      NOTIFICATION_ENABLED: 'false'
+      NOTIFICATION_PROVIDER_URL: ''
+      KEYCLOAK_BASE_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
+      REGISTRY_CORE_MASTER_DATA_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
+      DA_AWE_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      DA_AWE_CLIENT_ID: '{{ .Release.Name }}-staff-portal'
+    istio:
+      virtualservice:
+        gateway: istio-system/oan
+        host: staff-da-sandbox-oan.{{ .Values.global.baseDomain }}
+      gateway:
+        host: staff-da-sandbox-oan.{{ .Values.global.baseDomain }}
+    hostname: staff-da-sandbox-oan.{{ .Values.global.baseDomain }}
+    envVarsFrom:
+      DA_AWE_CLIENT_SECRET:
+        secretKeyRef:
+          name: '{{ .Release.Name }}-staff-portal'
+          key: client_secret
+    postgresCheckerInit: *id001
+  partnerApi:
+    enabled: true
+    envVars:
+      REGISTRY_PARTNER_API_KEYMANAGER_API_BASE_URL: http://commons-services-keymanager.commons.svc.cluster.local/v1/keymanager
+      REGISTRY_PARTNER_API_DB_HOSTNAME: registry-db.db-proxy.svc.cluster.local
+      REGISTRY_PARTNER_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+      REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_PARTNER_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
+      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
+      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_PARTNER_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager.commons.svc.cluster.local:80
+      COMMON_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
+      NOTIFICATION_ENABLED: 'false'
+      NOTIFICATION_PROVIDER_URL: ''
+      KEYCLOAK_BASE_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
+      REGISTRY_PARTNER_API_MASTER_DATA_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
+      REGISTRY_PARTNER_API_DCI_ALLOWED_SEARCH_FIELDS: '["functional_record_id","first_name","middle_name","last_name","given_name","gender","birth_date","foundational_id","record_name","record_status","search_text","marital_status","income_level","education_level","residency_status","disability_status","displacement_status","region_name","zone_name","woreda_name","kebele_name","geo_lowest_level_value_id","position","specialisation","upstream_reference","region_code","zone_code","woreda_code","last_approved_at"]'
+      DA_AWE_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      DA_AWE_CLIENT_ID: '{{ .Release.Name }}-staff-portal'
+      REGISTRY_PARTNER_API_WEBSUB_BASE_URL: http://commons-services-websub.commons.svc.cluster.local
+    istio:
+      virtualservice:
+        gateway: istio-system/oan
+        host: partner-da-sandbox-oan.{{ .Values.global.baseDomain }}
+      gateway:
+        host: partner-da-sandbox-oan.{{ .Values.global.baseDomain }}
+    hostname: partner-da-sandbox-oan.{{ .Values.global.baseDomain }}
+    envVarsFrom:
+      DA_AWE_CLIENT_SECRET:
+        secretKeyRef:
+          name: '{{ .Release.Name }}-staff-portal'
+          key: client_secret
+    postgresCheckerInit: *id001
+  celeryWorker:
+    enabled: true
+    envVars:
+      # One process per CPU by default (32 on ATI's workers) runs out of memory: 4, like farmer and livestock.
+      CELERY_OPTS: worker -Q registry_worker_queue --loglevel=info --concurrency=4
+      REGISTRY_CELERY_WORKERS_DB_HOSTNAME: registry-db.db-proxy.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_CELERY_WORKERS_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name }}-staff-portal-api.{{ .Release.Namespace
+        }}.svc.cluster.local/awe/webhooks/decision
+      REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
+      REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      COMMON_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
+      NOTIFICATION_ENABLED: 'false'
+      NOTIFICATION_PROVIDER_URL: ''
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
+      DA_AWE_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      DA_AWE_CLIENT_ID: '{{ .Release.Name }}-staff-portal'
+      REGISTRY_CELERY_WORKERS_WEBSUB_BASE_URL: http://commons-services-websub.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_AWE_ENABLED: 'true'
+      REGISTRY_CELERY_WORKERS_AWE_CALLBACK_SECRET_ID: '{{ tpl .Values.global.aweCallbackSecretId $ }}'
+      REGISTRY_CORE_AWE_ENABLED: 'true'
+      REGISTRY_CORE_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
+      REGISTRY_CORE_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name }}-staff-portal-api.{{ .Release.Namespace }}.svc.cluster.local/awe/webhooks/decision
+      REGISTRY_CORE_AWE_CALLBACK_SECRET_ID: '{{ tpl .Values.global.aweCallbackSecretId $ }}'
+      DA_KEYCLOAK_USERS_ENABLED: 'true'
+      DA_KEYCLOAK_RECORD_ATTRIBUTE: da_id
+      DA_KEYCLOAK_RETRY_SECONDS: '120'
+      DA_KEYCLOAK_FORCE_PASSWORD_CHANGE: 'false'
+      DA_KEYCLOAK_ROLES: '{"DEVELOPMENT_AGENT": ["oan-client:Development Agent"], "SENIOR_DA": ["oan-client:Development Agent"],
+        "SUPERVISOR": ["da-registry-staff-portal:Data Editor", "oan-client:Supervisor"], "EXECUTIVE_OFFICER": ["da-registry-staff-portal:Data
+        Editor", "oan-client:executive"], "COMMUNICATION_OFFICER": ["oan-client:Communications Officer"], "ADMIN": ["da-registry-staff-portal:Data
+        Editor", "da-registry-staff-portal:Integration Manager", "da-registry-staff-portal:Intake Officer", "oan-client:Supervisor",
+        "oan-client:OAN Administrator"]}'
+    envVarsFrom:
+      DA_AWE_CLIENT_SECRET:
+        secretKeyRef:
+          name: '{{ .Release.Name }}-staff-portal'
+          key: client_secret
+      REGISTRY_CORE_AWE_CALLBACK_HMAC_SECRET:
+        secretKeyRef:
+          name: '{{ tpl .Values.global.aweCallbackHmacSecretName $ }}'
+          key: '{{ .Values.global.aweCallbackHmacSecretKey }}'
+      REGISTRY_CELERY_WORKERS_AWE_CALLBACK_HMAC_SECRET:
+        secretKeyRef:
+          name: '{{ tpl .Values.global.aweCallbackHmacSecretName $ }}'
+          key: '{{ .Values.global.aweCallbackHmacSecretKey }}'
+      DA_KEYCLOAK_INITIAL_PASSWORD:
+        secretKeyRef:
+          name: da-keycloak-users
+          key: initial-password
+    postgresCheckerInit: *id001
+  celeryBeat:
+    enabled: true
+    envVars:
+      CELERY_OPTS: worker --beat -Q celery --loglevel=info --schedule=/tmp/celery-beat-schedule.db --concurrency=4
+      COMMON_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
+      NOTIFICATION_ENABLED: 'false'
+      NOTIFICATION_PROVIDER_URL: ''
+      REGISTRY_CELERY_BEAT_DB_HOSTNAME: registry-db.db-proxy.svc.cluster.local
+      REGISTRY_CELERY_BEAT_MASTER_DATA_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
+    postgresCheckerInit: *id001
+  beneApi:
+    istio:
+      virtualservice:
+        gateway: istio-system/oan
+  iamRegister:
+    enabled: true
+  redis:
+    enabled: true
+ecrPullSecret:
+  enabled: false
+commonsServiceAliases:
+- name: commons-services-awe
+  namespace: commons

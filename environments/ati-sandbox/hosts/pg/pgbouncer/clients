@@ -1,0 +1,6 @@
+# THE list of what may reach PgBouncer (6432) and the role check (8008) on the sandbox host. Used by
+# hosts/pg/pgbouncer/install.sh (pgbouncer_hba.conf lines, ufw 6432) and hosts/pg/install.sh (ufw 8008).
+# SANDBOX: Kubernetes runs on the same VM, so pods (HAProxy in db-proxy) arrive from their own pod address, unSNATed:
+# the cluster's pod network. Host-network pods arrive as the node's address.
+10.42.0.0/16
+10.1.165.208/32

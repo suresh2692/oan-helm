@@ -1,0 +1,26 @@
+# /etc/systemd/system/pg-role-check.service on every PostgreSQL VM: registry-db-pri (10.1.165.204), registry-db-rep
+# (10.1.165.203), commons-db (10.1.165.206). Copied from openg2p-test (INSTALL-RUNBOOK step C); installed and updated by
+# hosts/pg/pgbouncer/apply.sh (PGBOUNCER.md).
+# Script: /usr/local/bin/pg-role-check (hosts/pg-role-check.py). HAProxy (namespace db-proxy) checks :8008.
+[Unit]
+Description=PostgreSQL role endpoint for HAProxy (:8008 /primary /replica, Patroni-compatible)
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+User=postgres
+Group=postgres
+Environment=PORT=8008
+Environment=MAX_LAG_SECONDS=30
+# PgBouncer on this VM: /primary and /replica answer 503 while it doesn't accept connections
+Environment=POOLER_PORT=6432
+ExecStart=/usr/bin/python3 -I /usr/local/bin/pg-role-check
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

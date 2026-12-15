@@ -1,0 +1,13 @@
+# Release garage-ui (chart charts/garage-ui, namespace infra): the read-only Garage UI with the staff Keycloak login.
+# install/garage-ui.sh passes values/domain.yaml first, then this file. Needs ati-platform (Service infra/garage-admin,
+# the ingress Gateway), Commons (Keycloak) and Secret infra/garage-ui-admin-token (install/garage-ui-token.sh): GARAGE-UI.md.
+host: garage-ui-oan
+# Noooste/garage-ui v0.14.0 (2026-10-14), multi-arch index digest. 0.15.0 adds a read-only S3 key of its own: then
+# drop GetKeyInfo from the token's scope (install/garage-ui-token.sh).
+image: docker.io/noooste/garage-ui:v0.14.0@sha256:e4a33c448304a3f6e60f08d6aa71b2471fd79ac870a5c7e178ea247dea3238b3
+s3Host: garage-oan          # Commons' public Garage route (values/commons-services.yaml): download links point there
+oidc:
+  keycloakHost: keycloak-oan
+  setup:
+    # the image Commons' own Keycloak hooks use (commons-services), pinned by digest
+    image: docker.io/library/python:3.11.14-slim@sha256:c8271b1f627d0068857dce5b53e14a9558603b527e46f1f901722f935b786a39

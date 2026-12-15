@@ -1,0 +1,17 @@
+# DA app UI on ATI's oan-cluster: release `da-app-ui`, namespace `da-app`, chart oan-da-app-ui pinned in
+# environments/ati/oan-da-app-ui.chart (the chart pins its image tag). Same values as develop, with the ATI names. The
+# Ingress uses class apisix: requests reach APISIX through the ati-platform route `da-app-oan`.
+
+ui:
+  imagePullSecrets:
+  - name: ecr-creds
+  env:
+    API_BASE_URL: https://da-services-sandbox-oan.ati.gov.et
+  ingress:
+    enabled: true
+    className: apisix
+    hosts:
+    - host: da-app-sandbox-oan.ati.gov.et
+      paths:
+      - path: /
+        pathType: Prefix

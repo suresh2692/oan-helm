@@ -1,0 +1,9 @@
+# PostgreSQL servers set up by hosts/pg/apply.sh (install.sh on the VM). One line per server:
+#   <name>  <address>  <data disks ...>
+# <name>     cluster_name, and the settings files 50-openg2p-<name>.conf (PostgreSQL) and
+#            60-openg2p-postgresql-<name>.conf (kernel)
+# <address>  the VM's own address: install.sh stops on any VM that doesn't have it (a wrong VM is never touched)
+# <disks>    blank disks for a data volume; none here: the sandbox's /var/lib/postgresql is already the LVM volume
+#            data/pgdata (80G, ext4), made when the VM was prepared (2026-12-11)
+# SANDBOX: one server for everything prod splits over registry-db-pri/-rep, commons-db and service-db.
+sandbox-db  10.1.165.208

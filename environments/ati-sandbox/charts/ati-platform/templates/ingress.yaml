@@ -1,0 +1,74 @@
+{{- /* The web entry for every OAN host: ATI's Traefik (IngressClass traefik, LoadBalancer IP on kube-system/rke2-traefik)
+     ends HTTPS and sends every *.<domain> request to the Istio ingress gateway (ClusterIP), which routes it by the
+     charts' VirtualServices through the Gateway below. Istio is only that router: no service mesh (ISTIO.md). */ -}}
+{{- if .Values.ingress.enabled }}
+{{- $i := merge (dict "domain" (required "global.baseDomain must be set (environments/ati/values/domain.yaml)" .Values.global.baseDomain)) .Values.ingress }}
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: {{ $i.gatewayName }}
+  namespace: {{ $i.namespace }}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Istio Gateway for *.{{ $i.domain }}: every OAN/OpenG2P chart's VirtualService names {{ $i.namespace }}/{{ $i.gatewayName }}. Plain HTTP on the gateway pods' 8080 (Service port 80); HTTPS ends at Traefik."
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port: {number: 8080, name: http-oan, protocol: HTTP}
+      hosts:
+        - '*.{{ $i.domain }}'
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $i.gatewayName }}
+  namespace: {{ $i.namespace }}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Traefik → Istio for *.{{ $i.domain }}. {{ if $i.tlsSecretName }}Certificate: Secret {{ $i.namespace }}/{{ $i.tlsSecretName }}.{{ else }}No certificate yet: Traefik answers HTTPS with its default certificate until tlsSecretName is set.{{ end }}"
+    # Only the two public entrypoints (not Traefik's internal dashboard/metrics ones).
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+spec:
+  ingressClassName: {{ $i.ingressClassName }}
+  {{- if $i.tlsSecretName }}
+  tls:
+    - hosts: ['*.{{ $i.domain }}']
+      secretName: {{ $i.tlsSecretName }}
+  {{- end }}
+  rules:
+    - host: '*.{{ $i.domain }}'
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $i.istioService }}
+                port: {number: {{ $i.istioPort }}}
+{{- /* Extra routes through the same Gateway, for hosts a chart cannot be given by values (its template fixes the name). */ -}}
+{{- range $i.routes }}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: {{ $i.gatewayName }}-{{ required "ingress.routes[].host is required" .host }}
+  namespace: {{ $i.namespace }}
+  annotations:
+    {{- include "ati.keep" $ | nindent 4 }}
+    field.cattle.io/description: "https://{{ .host }}.{{ $i.domain }} -> {{ .service }}.{{ .namespace }}:{{ .port }}. {{ .why | default "" }}"
+spec:
+  gateways: [{{ $i.namespace }}/{{ $i.gatewayName }}]
+  hosts: ['{{ .host }}.{{ $i.domain }}']
+  http:
+    - route:
+        - destination:
+            host: {{ required "ingress.routes[].service is required" .service }}.{{ required "ingress.routes[].namespace is required" .namespace }}.svc.cluster.local
+            port: {number: {{ required "ingress.routes[].port is required" .port }}}
+      headers:
+        request:
+          set:
+            # HTTPS ends at Traefik; the services build their own links from this.
+            x-forwarded-proto: https
+{{- end }}
+{{- end }}

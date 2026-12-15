@@ -1,0 +1,23 @@
+# /etc/systemd/system/garage.service on oan-sandbox-01 (copy of oan-helm ati-onprem environments/ati/hosts/garage/garage.service). Installed by install.sh.
+[Unit]
+Description=Garage object store (S3), openg2p ATI
+After=network-online.target
+Wants=network-online.target
+# data lives on the LVM volumes from disks.sh; never start on the empty root-disk directories
+RequiresMountsFor=/var/lib/garage/meta /var/lib/garage/data
+
+[Service]
+User=garage
+Group=garage
+Environment=RUST_LOG=garage=info
+ExecStart=/usr/local/bin/garage -c /etc/garage.toml server
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

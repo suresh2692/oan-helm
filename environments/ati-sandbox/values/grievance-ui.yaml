@@ -1,0 +1,23 @@
+# Grievance UI on ATI's oan-cluster: release `grievance-ui`, namespace `grievance`, chart oan-grievance-ui pinned in
+# environments/ati/oan-grievance-ui.chart (the chart pins its image by digest). Same values as develop, with the ATI
+# names. The Ingress uses class apisix: requests reach APISIX through the ati-platform route `grievance-oan`.
+
+ui:
+  imagePullSecrets:
+  - name: ecr-creds
+  # The chart's tag ("0.0.1-staging.11@sha256:371d8db4...") is also written to the app.kubernetes.io/version label,
+  # which Kubernetes rejects (over 63 characters, '@' and ':' not allowed). The plain tag is the same image (ECR,
+  # 2026-12-07: sha256:371d8db4c893...); the repository's tags are mutable. Drop this once the chart is fixed.
+  image:
+    tag: "0.0.1-staging.11"
+  env:
+    API_PATH_PREFIX: ""
+    AUTH_API_BASE_URL: https://grievance-service-sandbox-oan.ati.gov.et
+  ingress:
+    enabled: true
+    className: apisix
+    hosts:
+    - host: grievance-sandbox-oan.ati.gov.et
+      paths:
+      - path: /
+        pathType: Prefix

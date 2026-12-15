@@ -1,0 +1,40 @@
+# ATI (oan-cluster) values for release `farmer-app-gateway`, namespace `farmer-app`: the farmer app's APISIX routes
+# (ApisixRoute/ApisixUpstream only). Chart oan-farmer-app-gateway, pinned in ../oan-farmer-app-gateway.chart, from
+# oan-helm's develop channel: the only channel it is published to; its route templates are the same as the app's staging
+# branch (apisix/k8s, checked 2026-12-05). Adapted from the app's helm/environments/staging/oan-farmer-app-gateway.yaml.
+# Install: install/farmer-app.sh (FARMER-APP.md), which adds `hosts` (the public API address, from values/domain.yaml).
+#
+# Path of a request: ATI's Traefik (TLS, *.ati.gov.et) -> Istio Gateway istio-system/oan -> ati-platform route
+# farmer-app-service-oan (values/ati-platform.yaml ingress.routes) -> APISIX (namespace api6-gateway, its own release)
+# -> these routes -> Frappe gunicorn. APISIX only sees plain HTTP here; the API routes do not ask for HTTPS.
+
+ingressClassName: apisix
+
+# Frappe site name, sent as Host because Frappe picks the site by it (values/oan-farmer-app-service.yaml).
+siteName: farmer-app-service
+
+# The Frappe gunicorn Service of release `farmer-app` in this namespace.
+web:
+  serviceName: farmer-app-frappe-gunicorn
+  port: 8000
+
+# The rate limiter's Redis: the one in ATI's APISIX release (install/farmer-app.sh checks the Service).
+redis:
+  host: apisix-redis-master.api6-gateway.svc.cluster.local
+
+# Attachment and export routes go to the grievance backend: a Service of this name in this namespace that reaches it
+# over TLS. Grievance is installed (2026-12-07) but this Service is not made yet, so those routes (ApisixRoute files-v1)
+# have no backend; the rest work without them.
+grievance:
+  host: grievance-backend
+  port: 443
+
+# Browser origins allowed by CORS. The mobile app is not a browser; localhost only, as staging.
+corsOriginRegexes:
+- https?://localhost(:[0-9]+)?
+
+# The chart's desk route only answers HTTPS at APISIX (it redirects plain HTTP), and APISIX gets plain HTTP behind
+# Traefik + Istio, so it would redirect forever. The desk has its own ati-platform route straight to Frappe's nginx
+# (farmer-app-service-desk-oan, values/ati-platform.yaml).
+desk:
+  enabled: false

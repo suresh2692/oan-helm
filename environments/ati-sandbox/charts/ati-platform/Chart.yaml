@@ -1,0 +1,21 @@
+apiVersion: v2
+name: ati-platform
+description: >-
+  ATI oan-cluster platform glue: Services for the VMs outside Kubernetes (registry PostgreSQL, Garage), the HAProxy
+  proxy in front of them (PostgreSQL read-write/read-only to PgBouncer on each DB VM, one Service per database server,
+  Garage S3), the Commons names the OpenG2P charts expect
+  (commons-garage, commons-minio), the private-ECR pull-secret refresher, the web entry (Istio Gateway + Traefik
+  Ingress), the PostgreSQL router that picks the server by database name (db-router), the cross-namespace
+  Roles commons-services needs and the Garage admin API Service for the garage-ui chart (garageAdmin). Environment-specific; values in
+  environments/ati/values/ati-platform.yaml. No secret is ever a value: the chart generates its own (kept on the
+  cluster) and the others are made outside Helm by the install scripts.
+type: application
+version: 0.10.0
+appVersion: "2026.12.08"
+annotations:
+  oan.org/environment: ati
+  # Rancher (Apps → Charts, repository ati-helm): display name and the release name/namespace it offers.
+  catalog.cattle.io/display-name: ATI platform (VM services, DB/S3 proxy, web entry, ECR refresher)
+  catalog.cattle.io/release-name: ati-platform
+  catalog.cattle.io/namespace: infra
+  catalog.cattle.io/kube-version: ">=1.30.0-0"

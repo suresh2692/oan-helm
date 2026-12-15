@@ -1,0 +1,19 @@
+# The ATI domain and how OAN's web addresses are named: the ONLY place they are set.
+#
+# Every OAN web address is <name><hostSuffix>.<baseDomain>: keycloak-sandbox-oan.ati.gov.et, staff-portal-sandbox-oan.ati.gov.et,
+# farmer-registry-sandbox-oan.ati.gov.et, ... One label under ati.gov.et, so ATI's *.ati.gov.et certificate covers each of
+# them (a wildcard covers exactly one label: *.ati.gov.et does not cover keycloak.oan.ati.gov.et). The login cookie
+# domain is .<baseDomain> (.ati.gov.et): the only parent domain the OAN names share.
+#
+# The charts write each host as <name>.<baseDomain>. values/hosts/<release>.yaml gives each one its <name><hostSuffix>
+# name; tools/hosts-values.rb writes those files from the pinned chart. hostSuffix itself is read by that tool and the
+# install scripts (which refuse a render that still has a <name>.<baseDomain> host); no chart uses it.
+#
+# The install scripts pass this file FIRST to every release (ati-platform, commons, commons-services, the registries),
+# then values/hosts/<release>.yaml, then the release's own values. No other file names the domain.
+#
+# Changing either after an install: RANCHER.md, "Changing the domain" (DNS, certificate, every release, Keycloak
+# redirect URIs); users' tokens issued under the old names stop working.
+global:
+  baseDomain: ati.gov.et
+  hostSuffix: "-sandbox-oan"

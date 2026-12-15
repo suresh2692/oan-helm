@@ -1,0 +1,16 @@
+# Istio 1.31.4 `istiod` chart. Release istiod, namespace istio-system. Settings as OpenG2P's operator.yaml, minus tracing.
+# Install/upgrade: install/istio.sh (plain helm, pinned version). See ISTIO.md.
+# One istiod, as in openg2p-test. With only the gateways to configure it needs little; with one pod the chart
+# creates no PodDisruptionBudget, so it never blocks a node drain. If it restarts, the gateways keep serving.
+autoscaleEnabled: false
+replicaCount: 1
+resources:
+  requests: {cpu: 100m, memory: 512Mi}
+meshConfig:
+  accessLogFile: /dev/stdout              # gateway access logs (OpenG2P setting)
+  pathNormalization:
+    normalization: MERGE_SLASHES          # OpenG2P setting
+  defaultConfig:
+    proxyMetadata:
+      ISTIO_META_IDLE_TIMEOUT: 0s         # OpenG2P setting: no proxy idle timeout
+    holdApplicationUntilProxyStarts: true # OpenG2P setting (applies only if sidecars are ever enabled)

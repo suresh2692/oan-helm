@@ -1,0 +1,57 @@
+# A2C service (Frappe) on ATI's oan-cluster: release `a2c`, namespace `a2c`. No secrets here (Rancher shows these values).
+#
+# Chart: oan-a2c-service, pinned in environments/ati/oan-a2c-service.chart ("<version> <sha256>"), from oan-helm's staging
+# channel (repository/staging/). The staging chart pins its own image tag (frappe.image.tag), so it is not set here.
+# Values: values/domain.yaml FIRST, then this file (install/a2c.sh). This chart does not build its hosts from
+# global.baseDomain, so they are written out below: change them with the domain.
+#
+# DATABASE (DB-SETUP.md, "service-db"). The site's database lives on oan-service-db-01 (10.1.165.205, PostgreSQL 16),
+# through ati-platform >= 0.7.0:
+#   service-db.db-proxy.svc.cluster.local:5432 (read-write) -> HAProxy -> PgBouncer :6432 on .205 (session pooling)
+# 5433 on the same Service is read-only; no replica yet, so the same server. The create-site job signs in as `postgres`
+# and creates the site's own database and user; PgBouncer looks users up in PostgreSQL (auth_query, PGBOUNCER.md), so
+# nothing is added on the VM for them.
+#
+# Needed in namespace a2c before an install (install/a2c.sh checks them):
+#   oan-frappe-common-db (key `password`): the service-db `postgres` password, from .205:/root/.openg2p/postgres-password.
+#                        Copy the file, never paste the password:
+#                          kubectl -n a2c create secret generic oan-frappe-common-db --from-file=password=<copy>
+#   ecr-creds:           written by ati-platform once `a2c` is in ecr.namespaces (values/ati-platform.yaml).
+# The chart generates and keeps its own Secrets (oan-a2c-admin, oan-a2c-jwt, oan-a2c-secret-key,
+# a2c-frappe-service-credential).
+#
+# STORAGE. Every Frappe Pod mounts the `sites` volume, so it must be ReadWriteMany. ATI's only StorageClass (harvester)
+# is not confirmed RWX (STAGING-TO-ATI-CONFIG.md, "RWX"): install/a2c.sh takes the class as A2C_STORAGE_CLASS.
+
+frappe:
+  # ATI nodes have no ECR role: pull with ati-platform's ecr-creds. frappe-service makes its own ServiceAccount, so
+  # the Pods get it only through this list.
+  imagePullSecrets:
+  - name: ecr-creds
+
+  # oan-service-db-01 through the ATI database proxy (ati-platform db-proxy/service-db).
+  dbHost: service-db.db-proxy.svc.cluster.local
+  dbPort: 5432
+  dbRootUser: postgres
+  dbExistingSecret: oan-frappe-common-db
+  dbExistingSecretPasswordKey: password
+
+  nginx:
+    environment:
+      frappeSiteNameHeader: a2c-service.oan.ati.gov.et
+      # Trust X-Forwarded-For from the RKE2 pod network (the ingress in front of nginx).
+      upstreamRealIPAddress: 10.42.0.0/16
+
+  siteConfig:
+    values:
+      host_name: https://a2c-service.oan.ati.gov.et
+    # No demo data on UAT.
+    seed:
+      enabled: false
+
+  gatewayAccess:
+    enabled: false
+
+  jobs:
+    createSite:
+      siteName: a2c-service.oan.ati.gov.et

@@ -1,0 +1,97 @@
+{{- /* The Garage UI's Keycloak client (values oidc), made by a Job after every install and upgrade. The Job runs in
+     oidc.setup.namespace, where Keycloak's admin Secret is (a pod can only mount Secrets of its own namespace); it gets
+     the client secret from a copy of the one in Secret <release namespace>/<name> (the same generated value, from the
+     helper garageUi.clientSecret). Script: files/garage-ui-keycloak.py. */ -}}
+{{- if .Values.oidc.setup.enabled }}
+{{- $g := .Values }}
+{{- $s := $g.oidc.setup }}
+{{- $clientSecret := include "garageUi.clientSecret" . }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $g.name }}-keycloak-client
+  namespace: {{ $s.namespace }}
+  labels: {app.kubernetes.io/name: {{ $g.name }}-keycloak}
+  annotations:
+    {{- include "garageUi.keep" . | nindent 4 }}
+    field.cattle.io/description: "Copy of the Garage UI's Keycloak client secret (Secret {{ .Release.Namespace }}/{{ $g.name }}), for Job {{ $g.name }}-keycloak. Managed by the garage-ui chart."
+type: Opaque
+data:
+  client-secret: {{ $clientSecret | b64enc }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $g.name }}-keycloak
+  namespace: {{ $s.namespace }}
+  labels: {app.kubernetes.io/name: {{ $g.name }}-keycloak}
+  annotations:
+    {{- include "garageUi.keep" . | nindent 4 }}
+    field.cattle.io/description: "Script of Job {{ $g.name }}-keycloak (garage-ui chart): makes or updates the Garage UI's Keycloak client, role, claim mapper and group."
+data:
+  garage-ui-keycloak.py: |
+    {{- .Files.Get "files/garage-ui-keycloak.py" | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $g.name }}-keycloak
+  namespace: {{ $s.namespace }}
+  labels: {app.kubernetes.io/name: {{ $g.name }}-keycloak}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    # the previous run's Job (and its log) stays until the next install or upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+    field.cattle.io/description: "Garage UI Keycloak client {{ $g.oidc.clientId }} in realm {{ $g.oidc.realm }} (role {{ $g.oidc.viewerRole }}{{ if $g.oidc.viewerGroup }}, group {{ $g.oidc.viewerGroup }}{{ end }}). Runs after every garage-ui install/upgrade."
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: {{ $g.name }}-keycloak}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: keycloak
+          image: {{ required "oidc.setup.image is required" $s.image }}
+          command: [python3, -I, /scripts/garage-ui-keycloak.py]
+          env:
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+            - {name: KEYCLOAK_URL, value: {{ $s.keycloakUrl | quote }}}
+            - {name: ADMIN_USER, value: {{ $s.adminUser | quote }}}
+            - {name: REALM, value: {{ $g.oidc.realm | quote }}}
+            - {name: CLIENT_ID, value: {{ $g.oidc.clientId | quote }}}
+            - {name: ROOT_URL, value: {{ printf "https://%s.%s" $g.host .Values.global.baseDomain | quote }}}
+            - {name: VIEWER_ROLE, value: {{ $g.oidc.viewerRole | quote }}}
+            - {name: VIEWER_GROUP, value: {{ $g.oidc.viewerGroup | default "" | quote }}}
+            - {name: ROLE_CLAIM, value: {{ $g.oidc.roleClaim | quote }}}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: script, mountPath: /scripts, readOnly: true}
+            - {name: admin, mountPath: /run/keycloak-admin, readOnly: true}
+            - {name: client, mountPath: /run/client, readOnly: true}
+      volumes:
+        - name: script
+          configMap: {name: {{ $g.name }}-keycloak}
+        - name: admin
+          secret:
+            secretName: {{ $s.adminSecret }}
+            defaultMode: 0440
+            items: [{key: {{ $s.adminSecretKey }}, path: password}]
+        - name: client
+          secret: {secretName: {{ $g.name }}-keycloak-client, defaultMode: 0440}
+{{- end }}

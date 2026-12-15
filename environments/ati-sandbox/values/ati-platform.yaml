@@ -1,0 +1,146 @@
+# ati-platform values for the ATI UAT SANDBOX: oan-sandbox-01 (10.1.165.208), one VM running Kubernetes (RKE2 +
+# Rancher), PostgreSQL 16 + PgBouncer and Garage. Same chart, version and structure as prod
+# (environments/ati/values/ati-platform.yaml); differences, all from "one host":
+#   - every database "VM" is this host. The prod names stay (registry-db-pri/-rep, commons-db, service-db), so every
+#     Service, router entry and app setting is the same as prod; they all reach PgBouncer :6432 on 10.1.165.208.
+#     There is no replica: registry-db-rep is the same server, its role check answers /replica 503, so the read-only
+#     port 5433 falls back to the primary (proxy-config.yaml) and the read-write port lists the same host twice.
+#   - Garage is one node (garage-1 = this host, hosts/garage/).
+#   - web entry: nginx on the host ends HTTPS (ATI's *.ati.gov.et certificate) and sends *.ati.gov.et to the Istio
+#     ingress gateway's NodePort 30080 (openg2p-deployment installer). There is no Traefik: the chart's Ingress object
+#     is created but no controller reads it (kept so the chart stays prod's); the Gateway is what matters.
+#   - namespaces in ecr/objectStoreCredentialsRbac: only the ones installed so far (add each app's when it arrives).
+vms:
+  - name: registry-db-pri
+    ip: 10.1.165.208
+    description: "SANDBOX: oan-sandbox-01 10.1.165.208 (the one PostgreSQL 16): PgBouncer :6432 -> PostgreSQL :5432, role check :8008"
+    labels: {app.kubernetes.io/name: postgresql, openg2p.org/external: "true", openg2p.org/host: registry-db-pri}
+    ports: [{name: tcp-postgres, port: 5432}, {name: http-role, port: 8008}, {name: tcp-pgbouncer, port: 6432}]
+  - name: registry-db-rep
+    ip: 10.1.165.208
+    description: "SANDBOX: no replica; the same host as registry-db-pri (its role check answers /replica 503, so 5433 uses the primary)"
+    labels: {app.kubernetes.io/name: postgresql, openg2p.org/external: "true", openg2p.org/host: registry-db-rep}
+    ports: [{name: tcp-postgres, port: 5432}, {name: http-role, port: 8008}, {name: tcp-pgbouncer, port: 6432}]
+  - name: commons-db
+    ip: 10.1.165.208
+    description: "SANDBOX: the same PostgreSQL as the registries (oan-sandbox-01 10.1.165.208), PgBouncer :6432"
+    labels: {app.kubernetes.io/name: postgresql, openg2p.org/external: "true", openg2p.org/host: commons-db}
+    ports: [{name: tcp-postgres, port: 5432}, {name: http-role, port: 8008}, {name: tcp-pgbouncer, port: 6432}]
+  - name: service-db
+    ip: 10.1.165.208
+    description: "SANDBOX: the same PostgreSQL (A2C and the Frappe services), PgBouncer :6432"
+    labels: {app.kubernetes.io/name: postgresql, openg2p.org/external: "true", openg2p.org/host: service-db}
+    ports: [{name: tcp-postgres, port: 5432}, {name: http-role, port: 8008}, {name: tcp-pgbouncer, port: 6432}]
+  - name: garage-1
+    ip: 10.1.165.208
+    description: "SANDBOX: Garage v2.2.0 single node on oan-sandbox-01: S3 :3900, admin/health :3903 (hosts/garage/)"
+    labels: {app.kubernetes.io/name: garage, openg2p.org/external: "true", openg2p.org/host: garage-1}
+    ports: [{name: http-s3, port: 3900}, {name: http-admin, port: 3903}]
+
+proxy:
+  namespace: db-proxy
+  image: docker.io/library/haproxy:3.2.25
+  postgres: {primary: registry-db-pri, replica: registry-db-rep, port: 6432}
+  commonsDb:
+    enabled: true
+    server: commons-db
+    port: 6432
+  servers:
+    - name: service-db
+      server: service-db
+      replica: ""
+      port: 6432
+      rwPort: 25432
+      roPort: 25433
+      description: "Services PostgreSQL (A2C and later services); SANDBOX: the same server"
+  garage:
+    enabled: true
+    nodes: [garage-1]
+
+dbRouter:
+  enabled: true
+  servers:
+    registry: {host: registry-db.db-proxy.svc.cluster.local, port: 5432, adminSecret: registry-db-admin}
+    commons: {host: commons-db.db-proxy.svc.cluster.local, port: 5432, adminSecret: commons-db-admin}
+  databases:
+    farmer_registry: registry
+    farmer_registry_idgenerator: registry
+    cropsown_registry: registry
+    cropsown_registry_idgenerator: registry
+    livestock_registry: registry
+    livestock_registry_idgenerator: registry
+    da_registry: registry
+    da_registry_idgenerator: registry
+    master_data: commons
+    awe: commons
+    audit_manager: commons
+  pgbouncer: {}
+
+commonsAliases:
+  enabled: true
+  namespace: commons
+
+ingress:
+  enabled: true
+  gatewayName: oan
+  tlsSecretName: ""          # HTTPS ends at the host's nginx, not in the cluster
+  routes:
+  - host: keycloak-sandbox-oan
+    namespace: commons
+    service: commons-keycloak
+    port: 80
+    why: "openg2p-commons-base fixes its own Keycloak route as keycloak.<domain> (chart template); the sandbox name is keycloak-sandbox-oan (values/hosts/commons-base.yaml)."
+  # Prod's service routes, same targets, sandbox names:
+  - host: grievance-service-sandbox-oan
+    namespace: api6-gateway
+    service: apisix-gateway
+    port: 80
+    why: "Grievance API and socket.io: APISIX routes of release grievance-gateway (values/grievance-gateway.yaml)."
+  - host: grievance-service-desk-sandbox-oan
+    namespace: grievance
+    service: grievance-frappe
+    port: 8080
+    why: "Grievance Frappe desk, straight to Frappe's nginx (the gateway chart's desk route only answers HTTPS at APISIX; HTTPS ends at the host's nginx here)."
+  - host: grievance-sandbox-oan
+    namespace: api6-gateway
+    service: apisix-gateway
+    port: 80
+    why: "Grievance UI: Ingress class apisix of release grievance-ui (values/grievance-ui.yaml)."
+  - host: farmer-app-service-sandbox-oan
+    namespace: api6-gateway
+    service: apisix-gateway
+    port: 80
+    why: "farmer app API (mobile BFF): APISIX routes of release farmer-app-gateway, by host."
+  - host: farmer-app-service-desk-sandbox-oan
+    namespace: farmer-app
+    service: farmer-app-frappe
+    port: 8080
+    why: "farmer app's Frappe desk (admin); nginx sends the site name farmer-app-service as Host."
+  - host: da-services-sandbox-oan
+    namespace: api6-gateway
+    service: apisix-gateway
+    port: 80
+    why: "DA services API: APISIX routes of release da-services-gateway (values/da-services-gateway.yaml)."
+  - host: da-services-desk-sandbox-oan
+    namespace: da-app
+    service: da-services-frappe
+    port: 8080
+    why: "DA services Frappe desk, straight to Frappe's nginx (desk.enabled false in values/da-services-gateway.yaml)."
+  - host: da-app-sandbox-oan
+    namespace: api6-gateway
+    service: apisix-gateway
+    port: 80
+    why: "DA app UI: Ingress class apisix of release da-app-ui (values/da-app-ui.yaml)."
+
+objectStoreCredentialsRbac:
+  enabled: true
+  namespaces: [farmer, crop, live, da-registry]   # commons-services' credentialsSync targets (as prod)
+
+ecr:
+  enabled: true
+  registry: 379220350808.dkr.ecr.ap-south-1.amazonaws.com
+  namespaces: [farmer, crop, live, da-registry, commons, a2c, grievance, farmer-app, da-app]
+
+garageAdmin:
+  enabled: true
+  vms: [garage-1]

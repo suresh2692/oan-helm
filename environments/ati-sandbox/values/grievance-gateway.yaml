@@ -1,0 +1,75 @@
+# Grievance routes in APISIX on ATI's oan-cluster: release `grievance-gateway`, namespace `grievance`, chart
+# oan-grievance-gateway pinned in environments/ati/oan-grievance-gateway.chart. The chart has no defaults: every value
+# is here. Same values as develop, with the ATI names.
+#
+# Path of a request: ATI's edge -> Traefik (HTTPS ends here, *.ati.gov.et certificate) -> Istio ingress gateway ->
+# ati-platform route (values/ati-platform.yaml ingress.routes) -> api6-gateway/apisix-gateway:80 -> these routes ->
+# the grievance Frappe Services in this namespace. APISIX and Frappe share the cluster, so externalHosts stay empty.
+# No `tls`: TLS ends at Traefik, so this chart creates no ApisixTls.
+
+ingressClassName: apisix
+
+# Namespace of the APISIX release, which owns the consumers shared by several apps (the IVR vendor).
+sharedConsumerNamespace: api6-gateway
+
+# Rate-limit counters: the APISIX release's Redis.
+redis:
+  host: apisix-redis-master.api6-gateway.svc.cluster.local
+
+hosts:
+  - grievance-service-sandbox-oan.ati.gov.et
+
+# Frappe site name, sent as Host. Must equal siteName in values/grievance.yaml.
+siteName: grievance-service-sandbox-oan.ati.gov.et
+
+web:
+  serviceName: grievance-frappe-gunicorn
+  externalHosts: []
+  port: 8000
+  healthCheck:
+    active:
+      type: http
+      httpPath: /api/method/ping
+      host: grievance-service-sandbox-oan.ati.gov.et
+      timeout: 3
+      healthy:
+        interval: 5s
+        successes: 2
+        httpCodes: [200]
+      unhealthy:
+        interval: 5s
+        httpFailures: 3
+        tcpFailures: 3
+        timeout: 3
+        httpCodes: [500, 502, 503, 504]
+socket:
+  serviceName: grievance-frappe-socketio
+  externalHosts: []
+  port: 9000
+  healthCheck:
+    active:
+      type: tcp
+      timeout: 3
+      healthy:
+        interval: 5s
+        successes: 2
+      unhealthy:
+        interval: 5s
+        tcpFailures: 3
+        timeout: 3
+
+# The grievance UI (values/grievance-ui.yaml) is the only browser origin.
+realtimeAllowedOrigins:
+  - https://grievance-sandbox-oan.ati.gov.et
+corsOriginRegexes:
+  - https://grievance-sandbox-oan\.ati\.gov\.et
+
+# The Frappe desk (/app) on its own host, as on develop, but not through APISIX: the chart's desk route answers only
+# requests APISIX sees as HTTPS and redirects plain HTTP, and here HTTPS ends at Traefik, so every request looped (301
+# to itself). values/ati-platform.yaml routes grievance-service-desk-oan straight to grievance-frappe:8080 instead.
+desk:
+  enabled: false
+  host: grievance-service-desk-sandbox-oan.ati.gov.et
+  serviceName: grievance-frappe
+  port: 8080
+  allowlist: []

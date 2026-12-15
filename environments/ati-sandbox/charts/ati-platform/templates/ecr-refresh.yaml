@@ -1,0 +1,98 @@
+{{- /* Private ECR pull secret, refreshed every 8 h (ECR tokens expire after 12 h). From the ATI platform's
+     ECR-READ-SETUP-RUNBOOK.md. The IAM key Secret (ecr.awsSecretName in infra) is created outside Helm. */ -}}
+{{- if .Values.ecr.enabled }}
+{{- $e := .Values.ecr -}}
+{{- $home := .Values.infraNamespace -}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ecr-creds-refresher
+  namespace: {{ $home }}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Writes the {{ $e.secretName }} pull secret into {{ join ", " $e.namespaces }} (CronJob ecr-creds-refresh)."
+{{- range $e.namespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ecr-creds-writer
+  namespace: {{ . }}
+  annotations:
+    {{- include "ati.keep" $ | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: ["secrets"]
+  verbs: ["get", "list", "create", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ecr-creds-writer
+  namespace: {{ . }}
+  annotations:
+    {{- include "ati.keep" $ | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ecr-creds-writer}
+subjects:
+- kind: ServiceAccount
+  name: ecr-creds-refresher
+  namespace: {{ $home }}
+{{- end }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ecr-creds-refresh
+  namespace: {{ $home }}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Every 8 h: IAM key (Secret {{ $e.awsSecretName }}) -> 12 h ECR token -> Secret {{ $e.secretName }} in {{ join ", " $e.namespaces }}."
+spec:
+  schedule: {{ $e.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          serviceAccountName: ecr-creds-refresher
+          restartPolicy: Never
+          volumes:
+          - name: token
+            emptyDir: {}
+          initContainers:
+          - name: get-token
+            image: {{ $e.awsCliImage }}
+            command: ["/bin/sh", "-c"]
+            args: ["aws ecr get-login-password --region \"$AWS_REGION\" > /token/ecr"]
+            env:
+            - name: AWS_REGION
+              value: {{ $e.region | quote }}
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom: { secretKeyRef: { name: {{ $e.awsSecretName }}, key: AWS_ACCESS_KEY_ID } }
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: {{ $e.awsSecretName }}, key: AWS_SECRET_ACCESS_KEY } }
+            volumeMounts:
+            - { name: token, mountPath: /token }
+          containers:
+          - name: write-secret
+            image: {{ $e.kubectlImage }}
+            command: ["/bin/sh", "-c"]
+            args:
+            - |
+              set -eu
+              TOKEN=$(cat /token/ecr)
+              for ns in {{ join " " $e.namespaces }}; do
+                echo "upsert {{ $e.secretName }} -> $ns"
+                kubectl create secret docker-registry {{ $e.secretName }} \
+                  --namespace "$ns" \
+                  --docker-server="{{ $e.registry }}" \
+                  --docker-username=AWS \
+                  --docker-password="$TOKEN" \
+                  --dry-run=client -o yaml | kubectl apply -f -
+              done
+            volumeMounts:
+            - { name: token, mountPath: /token }
+{{- end }}

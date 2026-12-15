@@ -1,0 +1,67 @@
+{{- /* Names the OpenG2P charts expect in commons, pointing at the HAProxy front end of the Garage VMs.
+     commons-base must run with garage.enabled: false and commons-services with objectStore.compatService.enabled: false
+     (those would create the same two Services; Helm then refuses, which is the intended guard). */ -}}
+{{- if and .Values.commonsAliases.enabled .Values.proxy.commonsDb.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: commons-postgresql
+  namespace: {{ .Values.commonsAliases.namespace }}
+  labels: {app.kubernetes.io/name: postgresql, openg2p.org/external: "true"}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Commons PostgreSQL (the name the OpenG2P charts use) → db-proxy/commons-db → {{ .Values.proxy.commonsDb.server }}. 5432 read-write, 5433 read-only."
+spec:
+  type: ExternalName
+  externalName: commons-db.{{ .Values.proxy.namespace }}.svc.cluster.local
+  ports:
+    - {name: tcp-postgres, port: 5432, targetPort: 5432}
+    - {name: tcp-postgres-ro, port: 5433, targetPort: 5433}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: commons-postgresql-read
+  namespace: {{ .Values.commonsAliases.namespace }}
+  labels: {app.kubernetes.io/name: postgresql, openg2p.org/external: "true"}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Commons PostgreSQL read-only name → db-proxy/commons-db (5433 read-only; no replica yet, so the primary)."
+spec:
+  type: ExternalName
+  externalName: commons-db.{{ .Values.proxy.namespace }}.svc.cluster.local
+  ports:
+    - {name: tcp-postgres-ro, port: 5433, targetPort: 5433}
+---
+{{- end }}
+{{- if and .Values.commonsAliases.enabled .Values.proxy.garage.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: commons-garage
+  namespace: {{ .Values.commonsAliases.namespace }}
+  labels: {app.kubernetes.io/name: garage, openg2p.org/external: "true"}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Garage S3 (OpenG2P's commons-garage:3900) → db-proxy/garage → the 4 Garage VMs, health-checked."
+spec:
+  type: ExternalName
+  externalName: garage.{{ .Values.proxy.namespace }}.svc.cluster.local
+  ports:
+    - {name: http-s3, port: 3900, targetPort: 3900}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: commons-minio
+  namespace: {{ .Values.commonsAliases.namespace }}
+  labels: {app.kubernetes.io/name: garage, openg2p.org/external: "true"}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Compatibility name for MinIO clients (commons-minio:9000: ODK backend, Crop partner API) → Garage via db-proxy/garage:9000."
+spec:
+  type: ExternalName
+  externalName: garage.{{ .Values.proxy.namespace }}.svc.cluster.local
+  ports:
+    - {name: http-s3, port: 9000, targetPort: 9000}
+{{- end }}

@@ -1,0 +1,23 @@
+# Web addresses of release `farmer-app` (oan-farmer-app-service 0.0.1-staging.6): the chart writes <name>.<baseDomain>,
+# ATI's names are <name>-oan.<baseDomain> (values/domain.yaml). Written by tools/hosts-values.rb from the chart's
+# own defaults; re-run it after a chart version or hostSuffix change, do not edit by hand. Only values that change
+# what the chart renders. The install script passes this file after values/domain.yaml, before values/oan-farmer-app-service.yaml.
+iamServices:
+- key: beneficiary
+  label: National ID (eSignet)
+  enabled: 1
+  sort_order: 30
+  base_url: https://bene-iam-sandbox-oan.{{ .Values.global.baseDomain }}
+  provider_id: 11
+  issuer: https://esignet-sandbox-oan.{{ .Values.global.baseDomain }}
+  default_roles:
+  - OAN Farmer
+upstreams:
+- upstream: a2c
+  base_url: https://a2c-service-sandbox-oan.{{ .Values.global.baseDomain }}
+- upstream: grievance
+  base_url: https://grievance-service-sandbox-oan.{{ .Values.global.baseDomain }}
+- upstream: consent
+  base_url: https://consent-manager-bene-sandbox-oan.{{ .Values.global.baseDomain }}/api/consent-manager-bene
+- upstream: marketplace
+  base_url: https://api.nmis.click/api

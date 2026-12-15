@@ -1,0 +1,58 @@
+{{- /* ConfigMap of the database router (db-router.yaml has the rest). The database router: PgBouncer that picks the
+     PostgreSQL server by DATABASE NAME, so one host name can serve databases that live on different servers. Needed
+     because some OpenG2P jobs reach several databases through a single setting (the registries' db-seed: the registry
+     DB, master_data and awe, all via global.postgresqlHost), while ATI keeps Commons (commons-db) and the registries
+     (registry-db) on separate servers.
+
+     Everything here comes from values dbRouter (environments/ati/values/ati-platform.yaml): servers, databases (with
+     optional per-database PgBouncer settings) and the [pgbouncer] section (dbRouter.pgbouncer, PgBouncer's own names).
+     The chart fixes only what its own wiring depends on: where it listens and how clients sign in.
+
+     Sign-in: a client uses its own PostgreSQL user and password, exactly as against the server. The router looks the
+     user up on the server of the database it asked for (auth_query through role <auth.user>, in that server's
+     `postgres` database, via one lookup alias per server) and passes the SCRAM sign-in through. Superusers are excluded
+     by the lookup function, and a database that is not in `databases` is refused. The role and its function are made by
+     Job <name>-setup (db-router-setup.yaml), its password by db-router.yaml. */ -}}
+{{- if .Values.dbRouter.enabled }}
+{{- include "ati.dbRouter.validate" . }}
+{{- $r := .Values.dbRouter }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $r.name }}-config
+  namespace: {{ $r.namespace }}
+  labels: {app.kubernetes.io/name: {{ $r.name }}, app.kubernetes.io/part-of: db-proxy}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Generated from ati-platform values dbRouter (environments/ati/values/ati-platform.yaml): change it there, not here."
+data:
+  pgbouncer.ini: |
+    ; Generated from ati-platform values dbRouter (environments/ati/values/ati-platform.yaml). Do not edit here.
+    [databases]
+    ; one lookup alias per server: the router runs auth_query in that server's `postgres` database
+    {{- range $name, $s := $r.servers }}
+    lookup_{{ $name }} = host={{ $s.host }} port={{ include "ati.dbRouter.value" $s.port }} dbname=postgres auth_user={{ $r.auth.user }} auth_dbname=lookup_{{ $name }}
+    {{- end }}
+    ; database name -> its server
+    {{- range $db, $d := $r.databases }}
+    {{- $server := include "ati.dbRouter.serverOf" $d }}
+    {{- $s := get $r.servers $server }}
+    {{ $db }} = host={{ $s.host }} port={{ include "ati.dbRouter.value" $s.port }} auth_user={{ $r.auth.user }} auth_dbname=lookup_{{ $server }}
+    {{- if kindIs "map" $d }}{{ range $k, $v := omit $d "server" }}{{ if not (kindIs "invalid" $v) }} {{ $k }}={{ include "ati.dbRouter.value" $v }}{{ end }}{{ end }}{{ end }}
+    {{- end }}
+
+    [pgbouncer]
+    ; set by the chart
+    listen_addr = 0.0.0.0
+    listen_port = 5432
+    unix_socket_dir = /tmp
+    auth_type = scram-sha-256
+    auth_file = /etc/pgbouncer-auth/userlist.txt
+    auth_query = SELECT usename, passwd FROM pgbouncer.get_auth($1)
+    ; dbRouter.pgbouncer
+    {{- range $k, $v := $r.pgbouncer }}
+    {{- if not (kindIs "invalid" $v) }}
+    {{ $k }} = {{ if kindIs "string" $v }}{{ $v }}{{ else }}{{ include "ati.dbRouter.value" $v }}{{ end }}
+    {{- end }}
+    {{- end }}
+{{- end }}

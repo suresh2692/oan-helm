@@ -1,0 +1,42 @@
+{{- /* Lets commons-services' credentials sync (objectStore.credentialsSync, a post-install/upgrade Job running as
+     ServiceAccount commons/commons-services-object-store-credentials) copy Secret commons-minio (the Garage keys) into
+     each registry namespace. A chart renders only into its own namespace, so these Roles live here (staging keeps the
+     same objects in environments/staging/rbac/object-store-credentials-rbac.yaml). The Job only ever touches Secret
+     commons-minio: create a missing one, get and patch it. */ -}}
+{{- if .Values.objectStoreCredentialsRbac.enabled }}
+{{- $r := .Values.objectStoreCredentialsRbac }}
+{{- range $ns := $r.namespaces }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $r.serviceAccount.name }}
+  namespace: {{ $ns }}
+  annotations:
+    {{- include "ati.keep" $ | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["commons-minio"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $r.serviceAccount.name }}
+  namespace: {{ $ns }}
+  annotations:
+    {{- include "ati.keep" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $r.serviceAccount.name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $r.serviceAccount.name }}
+    namespace: {{ $r.serviceAccount.namespace }}
+---
+{{- end }}
+{{- end }}

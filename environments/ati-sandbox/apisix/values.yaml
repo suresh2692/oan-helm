@@ -1,0 +1,41 @@
+# APISIX for the ATI sandbox: release `apisix`, namespace `api6-gateway` (what the gateway charts and prod's docs expect:
+# Service apisix-gateway, apisix-redis-master, IngressClass apisix). Prod's APISIX was installed by ATI (not in this
+# repository); this is openg2p-test's install (values/a2c/oan-apisix-gateway.yaml, 2026-11-23) adapted to prod's shape:
+#   - entry: host nginx (TLS) -> Istio ingress gateway -> ati-platform ingress.routes -> apisix-gateway:80, as prod's
+#     Traefik -> Istio -> APISIX. So the Service stays ClusterIP: no NodePort, no hostPort, no TLS in APISIX.
+#   - client address: prod's APISIX "trusts X-Forwarded-For from the pod network, so the client address and rate limits
+#     work through Traefik and Istio" (GRIEVANCE.md). Here: the pod network (Istio's gateway pods) and the VM (nginx).
+# Chart oan-apisix-gateway 0.0.1-develop.2 (repository/oan-apisix-gateway-0.0.1-develop.2.tgz, pin ../oan-apisix-gateway.chart;
+# oan-helm main 611de0f): APISIX 3.19.0, Ingress Controller 2.2.0. etcd: apisix-etcd.yaml (external, one member).
+apisix:
+  apisix:
+    ssl:
+      enabled: false
+      hostPort: null
+    nginx:
+      http:
+        realIpHeader: X-Forwarded-For
+        realIpRecursive: "on"
+        realIpFrom:
+          - 127.0.0.1
+          - "unix:"
+          - 10.42.0.0/16      # pods: Istio's ingress gateway, other apps' server-side calls
+          - 10.1.165.208      # the VM: nginx (TLS) appends the client it saw
+    trustedAddresses:         # X-Forwarded-Proto / -Host from these pass through to Frappe
+      - 127.0.0.1
+      - 10.42.0.0/16
+      - 10.1.165.208
+  service:
+    type: ClusterIP
+    http:
+      hostPort: null
+  etcd:
+    enabled: false
+  externalEtcd:
+    host:
+      - http://apisix-etcd.api6-gateway.svc.cluster.local:2379
+    user: ""
+edge:
+  enabled: false
+adminDashboard:
+  enabled: false

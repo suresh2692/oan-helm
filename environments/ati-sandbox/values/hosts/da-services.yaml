@@ -1,0 +1,14 @@
+# Web addresses of release `da-services` (chart oan-da-services 0.0.11-staging.19) as <name>-oan.<baseDomain>
+# (HOSTS.md). Written by hand from the chart's defaults, as tools/hosts-values.rb would (a list is replaced whole):
+# iamServices (login options, written to Frappe by the site-settings Job). DA is a staff tool: only the Keycloak staff
+# login, as in the chart.
+iamServices:
+- key: agent
+  label: Agent
+  enabled: 1
+  sort_order: 20
+  base_url: "https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}"
+  provider_id: 1
+  issuer: "https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff"
+  client_id: staff-portal
+  application: oan-client

@@ -1,0 +1,38 @@
+{{- /* One Service + EndpointSlice per VM outside Kubernetes. The VM IPs live only in the values. */ -}}
+{{- range .Values.vms }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Values.infraNamespace }}
+  labels:
+    {{- toYaml .labels | nindent 4 }}
+  annotations:
+    {{- include "ati.keep" $ | nindent 4 }}
+    field.cattle.io/description: {{ .description | quote }}
+spec:
+  ports:
+    {{- range .ports }}
+    - {name: {{ .name }}, port: {{ .port }}, targetPort: {{ .port }}, protocol: TCP}
+    {{- end }}
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: {{ .name }}-vm
+  namespace: {{ $.Values.infraNamespace }}
+  labels:
+    kubernetes.io/service-name: {{ .name }}
+    endpointslice.kubernetes.io/managed-by: openg2p-ati-setup   # not the controller's value, so it isn't garbage-collected
+  annotations:
+    {{- include "ati.keep" $ | nindent 4 }}
+addressType: IPv4
+ports:
+  {{- range .ports }}
+  - {name: {{ .name }}, port: {{ .port }}, protocol: TCP}
+  {{- end }}
+endpoints:
+  - addresses: [{{ .ip | quote }}]
+    conditions: {ready: true}
+{{- end }}

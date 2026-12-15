@@ -1,0 +1,70 @@
+# ATI (oan-cluster) values for release `farmer-app`, namespace `farmer-app`: the farmer app's backend (mobile BFF,
+# github.com/Centre-for-Open-Societal-Systems/oan_farmer_app_service). Chart oan-farmer-app-service, pinned in
+# ../oan-farmer-app-service.chart ("<version> <sha256>"), from oan-helm's staging channel; the staging chart pins its own
+# image by digest, so no image is set here. Adapted from the app's helm/environments/staging/oan-farmer-app-service.yaml.
+# No secrets here (Rancher shows release values). Install: install/farmer-app.sh (FARMER-APP.md), which passes
+# values/domain.yaml first, then values/hosts/farmer-app.yaml, then this file, then the public address it builds from
+# values/domain.yaml.
+#
+# SITE NAME `farmer-app-service`: the Frappe site's own name (its folder on the sites volume; its database name is
+# derived from it). Free of the domain on purpose: a domain change never means renaming the site (A2C's site is named
+# after its old web address). Frappe picks the site by the Host header: nginx sends this name (frappeSiteNameHeader)
+# and the gateway sends it to gunicorn (siteName, values/oan-farmer-app-gateway.yaml). The app's token issuer defaults
+# to the site name (oan_auth_service). The public address https://farmer-app-service<hostSuffix>.<baseDomain> (Frappe's
+# host_name, for the links it builds) is set by install/farmer-app.sh from values/domain.yaml.
+#
+# DATABASE: oan-service-db-01 (PostgreSQL 16) through ati-platform's service-db.db-proxy.svc.cluster.local:5432, as A2C
+# (DB-SETUP.md, "service-db"). The create-site Job signs in as `postgres` and creates the site's own database and user.
+#
+# Needed in namespace farmer-app before an install (install/farmer-app.sh checks them):
+#   the namespace:        created in Rancher, like the other app namespaces;
+#   oan-frappe-common-db: key `password`, service-db's postgres password (install/frappe-db-secret.sh);
+#   ecr-creds:            written by ati-platform once farmer-app is in ecr.namespaces (values/ati-platform.yaml).
+# The chart generates and keeps oan-farmer-app-service-admin (Frappe Administrator password) and
+# oan-farmer-app-service-jwt (the key that signs the app's tokens).
+#
+# STORAGE: every Frappe pod mounts the `sites` volume, so it is ReadWriteMany: StorageClass harvester-rwx (Harvester's
+# NFS-backed RWX volumes).
+
+frappe:
+  # ATI nodes have no ECR role: pull with ati-platform's ecr-creds. frappe-service makes its own ServiceAccount, so the
+  # pods get it only through this list.
+  imagePullSecrets:
+  - name: ecr-creds
+
+  dbHost: service-db.db-proxy.svc.cluster.local
+  dbPort: 5432
+  dbRootUser: postgres
+
+  nginx:
+    environment:
+      frappeSiteNameHeader: farmer-app-service
+      # Trust X-Forwarded-For from the RKE2 pod network (Istio in front of nginx for the desk).
+      upstreamRealIPAddress: 10.42.0.0/16
+
+  persistence:
+    worker:
+      storageClass: nfs-csi   # SANDBOX: nfs-csi (RWX, NFS on the VM); prod: harvester-rwx
+
+  jobs:
+    createSite:
+      siteName: farmer-app-service
+
+  # The chart's Redis (cache and queue) pulls bitnamilegacy/redis:7.0, a tag that can move: pinned to the digest A2C's
+  # Redis runs on this cluster (2026-12-06).
+  # No volume (as grievance, upstream PR #352): Redis holds only cache and job queues, and new Harvester block volumes
+  # did not mount after the node rebuild (2026-12-07, "The hot-plug volume ... is not ready"). A Redis restart drops
+  # queued background jobs; the scheduler queues its jobs again. volumeClaimTemplates can't change in place: switching
+  # this on an installed release needs its two Redis StatefulSets (and PVCs) deleted first (FARMER-APP.md).
+  redis-cache:
+    image:
+      digest: sha256:dbb0640d1e57c5ad6aee1b7b9a9c0ba5217ec8c274600f28f6cc9b5b43cd61bb
+    master:
+      persistence:
+        enabled: false
+  redis-queue:
+    image:
+      digest: sha256:dbb0640d1e57c5ad6aee1b7b9a9c0ba5217ec8c274600f28f6cc9b5b43cd61bb
+    master:
+      persistence:
+        enabled: false

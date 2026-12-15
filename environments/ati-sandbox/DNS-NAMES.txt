@@ -1,0 +1,45 @@
+# DNS records for the ATI UAT sandbox (oan-sandbox-01). For ATI's DNS team: every name below -> A 10.1.165.208.
+# Read from the cluster's Istio routes, APISIX routes and Ingresses on 2026-12-15 (41 names; rancher-sandbox-oan exists
+# already). A wildcard can't express *-sandbox-oan.ati.gov.et, so each name is its own record. Inside the cluster these
+# names already resolve (manifests/coredns-sandbox-names.yaml); the records are for people's browsers on ATI's network.
+agent-iam-sandbox-oan.ati.gov.et
+auditmanager-sandbox-oan.ati.gov.et
+awe-sandbox-oan.ati.gov.et
+consent-manager-partner-sandbox-oan.ati.gov.et
+consent-manager-sandbox-oan.ati.gov.et
+crop-registry-sandbox-oan.ati.gov.et
+da-app-sandbox-oan.ati.gov.et
+da-registry-sandbox-oan.ati.gov.et
+da-services-desk-sandbox-oan.ati.gov.et
+da-services-sandbox-oan.ati.gov.et
+farmer-app-service-desk-sandbox-oan.ati.gov.et
+farmer-app-service-sandbox-oan.ati.gov.et
+farmer-registry-sandbox-oan.ati.gov.et
+garage-sandbox-oan.ati.gov.et
+grievance-sandbox-oan.ati.gov.et
+grievance-service-desk-sandbox-oan.ati.gov.et
+grievance-service-sandbox-oan.ati.gov.et
+iam-staff-ui-sandbox-oan.ati.gov.et
+idgenerator-crop-sandbox-oan.ati.gov.et
+idgenerator-da-sandbox-oan.ati.gov.et
+idgenerator-farmer-sandbox-oan.ati.gov.et
+idgenerator-livestock-sandbox-oan.ati.gov.et
+kafka-sandbox-oan.ati.gov.et
+keycloak-sandbox-oan.ati.gov.et
+livestock-registry-sandbox-oan.ati.gov.et
+master-data-sandbox-oan.ati.gov.et
+master-data-ui-sandbox-oan.ati.gov.et
+odk-central-sandbox-oan.ati.gov.et
+partner-crop-sandbox-oan.ati.gov.et
+partner-da-sandbox-oan.ati.gov.et
+partner-farmer-sandbox-oan.ati.gov.et
+partner-livestock-sandbox-oan.ati.gov.et
+partner-management-partner-api-sandbox-oan.ati.gov.et
+partner-management-sandbox-oan.ati.gov.et
+rancher-sandbox-oan.ati.gov.et
+staff-crop-sandbox-oan.ati.gov.et
+staff-da-sandbox-oan.ati.gov.et
+staff-farmer-sandbox-oan.ati.gov.et
+staff-iam-sandbox-oan.ati.gov.et
+staff-livestock-sandbox-oan.ati.gov.et
+staff-portal-sandbox-oan.ati.gov.et

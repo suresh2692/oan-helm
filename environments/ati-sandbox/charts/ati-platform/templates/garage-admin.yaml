@@ -1,0 +1,40 @@
+{{- /* Garage admin API for the garage-ui chart (values garageAdmin, GARAGE-UI.md): Service <namespace>/<serviceName> with
+     an EndpointSlice listing the Garage VMs named in garageAdmin.vms (addresses from vms). Any node answers for the
+     whole cluster; every call needs a Garage admin token. */ -}}
+{{- if .Values.garageAdmin.enabled }}
+{{- include "ati.garageAdmin.validate" . }}
+{{- $a := .Values.garageAdmin }}
+{{- $vms := dict }}
+{{- range .Values.vms }}{{ $_ := set $vms .name . }}{{ end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $a.serviceName }}
+  namespace: {{ $a.namespace }}
+  labels: {app.kubernetes.io/name: garage, app.kubernetes.io/component: admin-api}
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+    field.cattle.io/description: "Garage admin API (:{{ $a.port }}) on {{ $a.vms | join ", " }}, for the Garage UI. Any node answers for the whole cluster; calls need a token."
+spec:
+  ports:
+    - {name: admin, port: {{ $a.port }}, targetPort: {{ $a.port }}, protocol: TCP}
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: {{ $a.serviceName }}-vms
+  namespace: {{ $a.namespace }}
+  labels:
+    kubernetes.io/service-name: {{ $a.serviceName }}
+    endpointslice.kubernetes.io/managed-by: openg2p-ati-setup   # not the controller's value, so it isn't garbage-collected
+  annotations:
+    {{- include "ati.keep" . | nindent 4 }}
+addressType: IPv4
+ports:
+  - {name: admin, port: {{ $a.port }}, protocol: TCP}
+endpoints:
+  {{- range $a.vms }}
+  - addresses: [{{ (get $vms .).ip | quote }}]
+    conditions: {ready: true}
+  {{- end }}
+{{- end }}
