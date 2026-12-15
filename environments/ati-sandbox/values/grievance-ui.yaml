@@ -12,12 +12,12 @@ ui:
     tag: "0.0.1-staging.11"
   env:
     API_PATH_PREFIX: ""
-    AUTH_API_BASE_URL: https://grievance-service-sandbox-oan.ati.gov.et
+    AUTH_API_BASE_URL: https://sandbox-grievance-service-oan.ati.gov.et
   ingress:
     enabled: true
     className: apisix
     hosts:
-    - host: grievance-sandbox-oan.ati.gov.et
+    - host: sandbox-grievance-oan.ati.gov.et
       paths:
       - path: /
         pathType: Prefix

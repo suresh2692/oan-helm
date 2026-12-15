@@ -17,10 +17,10 @@ redis:
   host: apisix-redis-master.api6-gateway.svc.cluster.local
 
 hosts:
-  - grievance-service-sandbox-oan.ati.gov.et
+  - sandbox-grievance-service-oan.ati.gov.et
 
 # Frappe site name, sent as Host. Must equal siteName in values/grievance.yaml.
-siteName: grievance-service-sandbox-oan.ati.gov.et
+siteName: sandbox-grievance-service-oan.ati.gov.et
 
 web:
   serviceName: grievance-frappe-gunicorn
@@ -30,7 +30,7 @@ web:
     active:
       type: http
       httpPath: /api/method/ping
-      host: grievance-service-sandbox-oan.ati.gov.et
+      host: sandbox-grievance-service-oan.ati.gov.et
       timeout: 3
       healthy:
         interval: 5s
@@ -60,16 +60,16 @@ socket:
 
 # The grievance UI (values/grievance-ui.yaml) is the only browser origin.
 realtimeAllowedOrigins:
-  - https://grievance-sandbox-oan.ati.gov.et
+  - https://sandbox-grievance-oan.ati.gov.et
 corsOriginRegexes:
-  - https://grievance-sandbox-oan\.ati\.gov\.et
+  - https://sandbox-grievance-oan\.ati\.gov\.et
 
 # The Frappe desk (/app) on its own host, as on develop, but not through APISIX: the chart's desk route answers only
 # requests APISIX sees as HTTPS and redirects plain HTTP, and here HTTPS ends at Traefik, so every request looped (301
 # to itself). values/ati-platform.yaml routes grievance-service-desk-oan straight to grievance-frappe:8080 instead.
 desk:
   enabled: false
-  host: grievance-service-desk-sandbox-oan.ati.gov.et
+  host: sandbox-grievance-service-desk-oan.ati.gov.et
   serviceName: grievance-frappe
   port: 8080
   allowlist: []

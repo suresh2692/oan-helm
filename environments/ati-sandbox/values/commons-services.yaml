@@ -59,7 +59,7 @@ master-data:
 odk-central:
   # ODK answers a download of an uploaded blob with a 307 to a URL presigned for this host, so it must be the
   # public Garage host that browsers and ODK Collect reach, not commons-garage:3900 (Garage runbook 6.11).
-  s3ServerUrl: 'https://garage-sandbox-oan.{{ .Values.global.baseDomain }}'
+  s3ServerUrl: 'https://sandbox-garage-oan.{{ .Values.global.baseDomain }}'
   # Bucket created on the Garage VMs (GARAGE.md); the subchart default odk-central-blobs does not exist.
   s3BucketName: odk-central
   odk-central-enketo:
@@ -254,9 +254,9 @@ keycloakPublicClientUrls:
   - realm: staff
     clientId: iam-staff-ui
     redirectUris:
-    - 'https://iam-staff-ui-sandbox-oan.{{ .Values.global.baseDomain }}/*'
+    - 'https://sandbox-iam-staff-ui-oan.{{ .Values.global.baseDomain }}/*'
     webOrigins:
-    - 'https://iam-staff-ui-sandbox-oan.{{ .Values.global.baseDomain }}'
+    - 'https://sandbox-iam-staff-ui-oan.{{ .Values.global.baseDomain }}'
 
 # Object store: the Garage VMs.
 # - route: the public S3 host (ODK's presigned downloads, the registries' minioHost);
@@ -269,7 +269,7 @@ objectStore:
   route:
     enabled: true
     hosts:
-    - 'garage-sandbox-oan.{{ .Values.global.baseDomain }}'
+    - 'sandbox-garage-oan.{{ .Values.global.baseDomain }}'
     gateway: istio-system/oan
   compatService:
     enabled: false

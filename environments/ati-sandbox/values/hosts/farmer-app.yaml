@@ -7,17 +7,17 @@ iamServices:
   label: National ID (eSignet)
   enabled: 1
   sort_order: 30
-  base_url: https://bene-iam-sandbox-oan.{{ .Values.global.baseDomain }}
+  base_url: https://sandbox-bene-iam-oan.{{ .Values.global.baseDomain }}
   provider_id: 11
-  issuer: https://esignet-sandbox-oan.{{ .Values.global.baseDomain }}
+  issuer: https://sandbox-esignet-oan.{{ .Values.global.baseDomain }}
   default_roles:
   - OAN Farmer
 upstreams:
 - upstream: a2c
-  base_url: https://a2c-service-sandbox-oan.{{ .Values.global.baseDomain }}
+  base_url: https://sandbox-a2c-service-oan.{{ .Values.global.baseDomain }}
 - upstream: grievance
-  base_url: https://grievance-service-sandbox-oan.{{ .Values.global.baseDomain }}
+  base_url: https://sandbox-grievance-service-oan.{{ .Values.global.baseDomain }}
 - upstream: consent
-  base_url: https://consent-manager-bene-sandbox-oan.{{ .Values.global.baseDomain }}/api/consent-manager-bene
+  base_url: https://sandbox-consent-manager-bene-oan.{{ .Values.global.baseDomain }}/api/consent-manager-bene
 - upstream: marketplace
   base_url: https://api.nmis.click/api

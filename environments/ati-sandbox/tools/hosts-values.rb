@@ -26,6 +26,7 @@ domain_file = 'values/domain.yaml'
 g = (YAML.safe_load(File.read(domain_file)) || {})['global'] || {}
 base = g['baseDomain'] or abort "global.baseDomain not set in #{domain_file}"
 suffix = g['hostSuffix'] or abort "global.hostSuffix not set in #{domain_file}"
+PREFIX = (g['hostPrefix'] || '').to_s   # SANDBOX: "sandbox-" (sandbox-<name>-oan); empty on prod
 RE = /([a-z0-9-]+)\.(\{\{-?\s*(?:tpl\s+)?\.Values\.global\.baseDomain(?:\s+\$)?\s*-?\}\})/
 
 def deep_merge(a, b)
@@ -44,7 +45,7 @@ end
 
 def subst(node, suffix)
   case node
-  when String then node.gsub(RE) { "#{$1}#{suffix}.#{$2}" }
+  when String then node.gsub(RE) { "#{PREFIX}#{$1}#{suffix}.#{$2}" }
   when Array then node.map { |x| subst(x, suffix) }
   when Hash then node.each_with_object({}) { |(k, v), o| o[k] = subst(v, suffix) }
   else node
@@ -116,7 +117,7 @@ walk = lambda do |node, path|
   elsif hit?(node)
     if (1..path.length).any? { |i| !dig_path(mine, path[0, i]).nil? && !dig_path(mine, path[0, i]).is_a?(Hash) }
       # The values file's own value: only reported, and only while it still has a <name>.<baseDomain> host.
-      left_to_values_file << path.join('.') if node.to_s.scan(RE).any? { |n, _| !n.end_with?(suffix) }
+      left_to_values_file << path.join('.') if node.to_s.scan(RE).any? { |n, _| !(n.end_with?(suffix) && n.start_with?(PREFIX)) }
     else
       set_path(overrides, path, subst(node, suffix))
     end
@@ -156,7 +157,7 @@ end
 
 _, final = render.call(overrides)
 esc = Regexp.escape(base)
-lacking = final.scan(/(?<![a-z0-9.-])([a-z0-9][a-z0-9-]*)\.#{esc}\b/).flatten.uniq.reject { |n| n.end_with?(suffix) }
+lacking = final.scan(/(?<![a-z0-9.-])([a-z0-9][a-z0-9-]*)\.#{esc}\b/).flatten.uniq.reject { |n| n.end_with?(suffix) && n.start_with?(PREFIX) }
 warn "#{values_file} sets these itself (give them the #{suffix} name there): #{left_to_values_file.join(', ')}" unless left_to_values_file.empty?
 warn "still without #{suffix} in the render (fixed in the chart's templates, not values): #{lacking.map { |n| "#{n}.#{base}" }.join(', ')}" unless lacking.empty?
 

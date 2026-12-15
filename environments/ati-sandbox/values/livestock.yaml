@@ -26,14 +26,14 @@
 # commons-minio (commons-services credentials sync).
 global:
   websubBaseUrl: http://commons-services-websub.commons.svc.cluster.local
-  keycloakBaseUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
+  keycloakBaseUrl: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}
   keycloakRealm: staff
-  keycloakIssuerUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff
+  keycloakIssuerUrl: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff
   keycloakInternalUrl: http://commons-keycloak.commons.svc.cluster.local:80
-  keycloakExternalIssuerUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff
-  masterDataTokenUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+  keycloakExternalIssuerUrl: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff
+  masterDataTokenUrl: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
   postgresqlHost: db-router.db-proxy.svc.cluster.local
-  minioHost: garage-sandbox-oan.{{ .Values.global.baseDomain }}
+  minioHost: sandbox-garage-oan.{{ .Values.global.baseDomain }}
   minioSecure: true
   iamServiceUrl: http://commons-services-iam-staff-portal-api.commons.svc.cluster.local
   masterDataApiUrl: http://commons-services-master-data-api.commons.svc.cluster.local
@@ -42,7 +42,7 @@ global:
   consentManagerUrl: http://commons-services-cm-partner-api.commons.svc.cluster.local
   consentManagerStaffUrl: http://commons-services-cm-api.commons.svc.cluster.local
   auditManagerUrl: http://commons-services-auditmanager.commons.svc.cluster.local:80
-  aweHostname: awe-sandbox-oan.{{ .Values.global.baseDomain }}
+  aweHostname: sandbox-awe-oan.{{ .Values.global.baseDomain }}
   aweBaseUrl: http://commons-services-awe.commons.svc.cluster.local
   aweDefaultCallbackUrl: http://{{ .Release.Name }}-staff-portal-api.{{ .Release.Namespace }}.svc.cluster.local/awe/webhooks/decision
   idGeneratorInternalUrl: http://{{ .Release.Name }}-id-generator.{{ .Release.Namespace }}.svc.cluster.local/v1
@@ -53,9 +53,9 @@ global:
   notificationBackendUrl: ''
   notificationWebsocketUrl: ''
   notificationProviderUrl: ''
-  registryHostname: livestock-registry-sandbox-oan.{{ .Values.global.baseDomain }}
-  staffPortalBaseUrl: https://livestock-registry-sandbox-oan.{{ .Values.global.baseDomain }}
-  idGeneratorHostname: idgenerator-livestock-sandbox-oan.{{ .Values.global.baseDomain }}
+  registryHostname: sandbox-livestock-registry-oan.{{ .Values.global.baseDomain }}
+  staffPortalBaseUrl: https://sandbox-livestock-registry-oan.{{ .Values.global.baseDomain }}
+  idGeneratorHostname: sandbox-idgenerator-livestock-oan.{{ .Values.global.baseDomain }}
 registry:
   keycloak-init:
     keycloak:
@@ -83,38 +83,38 @@ registry:
           pullPolicy: IfNotPresent
           tag: latest@sha256:45e175ebb700cfd46e23a610477c3576550055ef40c394e663623946a5eced39
   staffUi:
-    iamPublicUrl: https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}
+    iamPublicUrl: https://sandbox-staff-iam-oan.{{ .Values.global.baseDomain }}
     envVars:
       COOKIE_DOMAIN: .{{ .Values.global.baseDomain }}
-      IAM_URL: https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}
-      KEYCLOAK_LOGOUT_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/logout
-      APP_URL: https://livestock-registry-sandbox-oan.{{ .Values.global.baseDomain }}
-      REDIRECT_URL: https://livestock-registry-sandbox-oan.{{ .Values.global.baseDomain }}
-      VERIFY_SERVICE_URL: https://livestock-registry-sandbox-oan.{{ .Values.global.baseDomain }}/v1/verify
-      CSP_SRC_IMG: 'self blob: data: https://garage-sandbox-oan.{{ .Values.global.baseDomain }} https://tile.openstreetmap.org'
+      IAM_URL: https://sandbox-staff-iam-oan.{{ .Values.global.baseDomain }}
+      KEYCLOAK_LOGOUT_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/logout
+      APP_URL: https://sandbox-livestock-registry-oan.{{ .Values.global.baseDomain }}
+      REDIRECT_URL: https://sandbox-livestock-registry-oan.{{ .Values.global.baseDomain }}
+      VERIFY_SERVICE_URL: https://sandbox-livestock-registry-oan.{{ .Values.global.baseDomain }}/v1/verify
+      CSP_SRC_IMG: 'self blob: data: https://sandbox-garage-oan.{{ .Values.global.baseDomain }} https://tile.openstreetmap.org'
       CSP_SRC_CONNECT: self https://api.open-meteo.com
       MASTERDATA_BACKEND_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      PARTNER_INGEST_URL: https://partner-livestock-sandbox-oan.{{ .Values.global.baseDomain }}/partner/ingest_data?data_model=dcivc
+      PARTNER_INGEST_URL: https://sandbox-partner-livestock-oan.{{ .Values.global.baseDomain }}/partner/ingest_data?data_model=dcivc
       NOTIFICATION_BACKEND_URL: ''
       NOTIFICATION_WEBSOCKET_URL: ''
-    partnerIngestUrl: https://partner-livestock-sandbox-oan.{{ .Values.global.baseDomain }}/partner/ingest_data?data_model=dcivc
-    hostname: livestock-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+    partnerIngestUrl: https://sandbox-partner-livestock-oan.{{ .Values.global.baseDomain }}/partner/ingest_data?data_model=dcivc
+    hostname: sandbox-livestock-registry-oan.{{ .Values.global.baseDomain }}
     istio:
       virtualservice:
-        host: livestock-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+        host: sandbox-livestock-registry-oan.{{ .Values.global.baseDomain }}
         gateway: istio-system/oan
       gateway:
-        host: livestock-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+        host: sandbox-livestock-registry-oan.{{ .Values.global.baseDomain }}
   staffApi:
     envVars:
       REGISTRY_STAFF_PORTAL_API_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
       REGISTRY_CORE_REGISTRANT_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
       REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME: registry-db.db-proxy.svc.cluster.local
       REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
       REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
       REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
       REGISTRY_STAFF_PORTAL_API_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
       REGISTRY_STAFF_PORTAL_API_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name }}-staff-portal-api.{{ .Release.Namespace
         }}.svc.cluster.local/awe/webhooks/decision
@@ -122,59 +122,59 @@ registry:
       COMMON_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
-      KEYCLOAK_BASE_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
+      KEYCLOAK_BASE_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}
       REGISTRY_STAFF_PORTAL_API_MASTER_DATA_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
       REGISTRY_CORE_MASTER_DATA_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
       REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
       REGISTRY_STAFF_PORTAL_API_VALIDATE_ATTRIBUTE_VALUES: 'true'
-    hostname: staff-livestock-sandbox-oan.{{ .Values.global.baseDomain }}
+    hostname: sandbox-staff-livestock-oan.{{ .Values.global.baseDomain }}
     istio:
       virtualservice:
-        host: staff-livestock-sandbox-oan.{{ .Values.global.baseDomain }}
+        host: sandbox-staff-livestock-oan.{{ .Values.global.baseDomain }}
         gateway: istio-system/oan
       gateway:
-        host: staff-livestock-sandbox-oan.{{ .Values.global.baseDomain }}
+        host: sandbox-staff-livestock-oan.{{ .Values.global.baseDomain }}
     postgresCheckerInit: *id001
   partnerApi:
     envVars:
       REGISTRY_PARTNER_API_KEYMANAGER_API_BASE_URL: http://commons-services-keymanager.commons.svc.cluster.local/v1/keymanager
       REGISTRY_PARTNER_API_DB_HOSTNAME: registry-db.db-proxy.svc.cluster.local
       REGISTRY_PARTNER_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
       REGISTRY_PARTNER_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
       REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
       REGISTRY_PARTNER_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager.commons.svc.cluster.local:80
       COMMON_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
-      KEYCLOAK_BASE_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
+      KEYCLOAK_BASE_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}
       REGISTRY_PARTNER_API_MASTER_DATA_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
       REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS: '{"UIN": "fayda_fan_id", "FID": "functional_record_id"}'
       REGISTRY_PARTNER_API_DCI_ALLOWED_SEARCH_FIELDS: '["functional_record_id", "first_name", "middle_name", "last_name",
         "given_name", "gender", "birth_date", "foundational_id", "record_name", "record_status", "search_text", "fayda_fan_id"]'
       REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
-    hostname: partner-livestock-sandbox-oan.{{ .Values.global.baseDomain }}
+    hostname: sandbox-partner-livestock-oan.{{ .Values.global.baseDomain }}
     istio:
       virtualservice:
-        host: partner-livestock-sandbox-oan.{{ .Values.global.baseDomain }}
+        host: sandbox-partner-livestock-oan.{{ .Values.global.baseDomain }}
         gateway: istio-system/oan
       gateway:
-        host: partner-livestock-sandbox-oan.{{ .Values.global.baseDomain }}
+        host: sandbox-partner-livestock-oan.{{ .Values.global.baseDomain }}
     postgresCheckerInit: *id001
   celeryWorker:
     envVars:
       REGISTRY_CELERY_WORKERS_DB_HOSTNAME: registry-db.db-proxy.svc.cluster.local
       REGISTRY_CELERY_WORKERS_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_MASTER_DATA_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
       REGISTRY_CELERY_WORKERS_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
       REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
       REGISTRY_CELERY_WORKERS_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
       REGISTRY_CELERY_WORKERS_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name }}-staff-portal-api.{{ .Release.Namespace
         }}.svc.cluster.local/awe/webhooks/decision
-      REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
-      REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}
+      REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
       COMMON_DB_HOSTNAME: db-router.db-proxy.svc.cluster.local
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
@@ -219,8 +219,8 @@ dashboardApi:
     digest: sha256:0e6a34e3413b317261a74f5dc878fec4573b173f435890ab957d170fc2a6120e
   auth:
     enabled: true
-    issuer: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff
-    iamUrl: https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}
+    issuer: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff
+    iamUrl: https://sandbox-staff-iam-oan.{{ .Values.global.baseDomain }}
     audience: livestock-registry-dashboard-api
     role: charts:read
 farmerReference:

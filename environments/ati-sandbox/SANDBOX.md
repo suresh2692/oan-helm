@@ -12,9 +12,9 @@ with the differences below.
 | | Prod (`environments/ati`) | Sandbox (here) |
 |---|---|---|
 | Kubernetes | Rancher-provisioned RKE2 on Harvester, 3 masters + 5 workers | RKE2 v1.35.8 + Rancher 2.15.1 on the VM itself, installed with openg2p-deployment `automation/production` (c87f82f, the openg2p-test load-test installer), all three roles on this host |
-| Web names | `<name>-oan.ati.gov.et` | `<name>-sandbox-oan.ati.gov.et` (`values/domain.yaml` hostSuffix; `values/hosts/*` and the few names in values files follow). ATI's `*.ati.gov.et` certificate covers both |
+| Web names | `<name>-oan.ati.gov.et` | **`sandbox-<name>-oan.ati.gov.et`** (since 2026-12-15): `values/domain.yaml` hostPrefix `sandbox-` + hostSuffix `-oan`; `install/hosts-check.sh`, `tools/hosts-values.rb`, `install/farmer-app.sh` read hostPrefix (empty = prod's behaviour). Rancher: `sandbox-rancher-oan.ati.gov.et`. ATI's `*.ati.gov.et` certificate covers them |
 | Web entry | Traefik (10.1.165.53) ends HTTPS -> Istio (ClusterIP) | nginx on the VM ends HTTPS (same certificate) -> Istio ingress NodePort 30080. ati-platform's Traefik Ingress object exists but nothing reads it (no Traefik); its Gateway `istio-system/oan` is the one in use |
-| Names inside the cluster | ATI's DNS | CoreDNS answers `*-sandbox-oan.ati.gov.et` with 10.1.165.208 (`manifests/coredns-sandbox-names.yaml`, RKE2 HelmChartConfig), so the apps work before ATI's DNS has the records. Browsers still need ATI's DNS (or `ati-setup/tools/sandbox-rancher.sh`) |
+| Names inside the cluster | ATI's DNS | CoreDNS answers `sandbox-*-oan.ati.gov.et` with 10.1.165.208 (`manifests/coredns-sandbox-names.yaml`, RKE2 HelmChartConfig), so the apps work before ATI's DNS has the records. Browsers still need ATI's DNS (or `ati-setup/tools/sandbox-rancher.sh`) |
 | PostgreSQL | 4 VMs: registry-db-pri/-rep, commons-db, service-db | ONE PostgreSQL 16 on the VM (`hosts/pg/servers`: `sandbox-db`), same install script, PgBouncer and role check. ati-platform keeps prod's four names, all pointing at 10.1.165.208; no replica (5433 falls back to the primary) |
 | PostgreSQL version | 16.15 | 16.16 (16.15 is gone from Ubuntu's archive) |
 | PostgreSQL sizes | dedicated VMs (`50-openg2p-primary.conf` ...) | `50-openg2p-sandbox-db.conf`: shared_buffers 6GB, max_connections 500, 8 workers: a share of a VM that also runs every app |
@@ -88,9 +88,33 @@ hosts/pg/apply.sh sandbox-db check $A ati          # from environments/ati-sandb
     200/307, a real APISIX route on each API (farmer-app, grievance, DA services) 401 = reaches Frappe.
     VM after everything: 24 % CPU, 64 % RAM (37.5 GB).
 
+## Rename to `sandbox-<name>-oan` (2026-12-15)
+
+17. Naming changed from `<name>-sandbox-oan` to `sandbox-<name>-oan` (the user's naming): hostPrefix support added to
+    the name tools, 242 names switched in values, CoreDNS pattern changed. Every release re-run on the VM in prod's
+    order (`install/run-on-vm.sh ati-platform commons:base commons:services farmer crop livestock da a2c grievance
+    farmer-app da-app`), the way prod renamed on 2026-12-04 (RANCHER.md, "Changing the domain"): Keycloak's issuer is
+    `https://sandbox-keycloak-oan.ati.gov.et/realms/staff`, client URLs and IAM registrations rewritten by their hooks;
+    the staff `admin` password survived. All releases `deployed`.
+    - Rancher: `server-url` https://sandbox-rancher-oan.ati.gov.et; its Istio route answers the old
+      `rancher-sandbox-oan` too until ATI's DNS has the new name (then drop it from the `rancher-ingress` release);
+      `/etc/hosts` line added.
+    - ati-platform keeps what it no longer renders (`resource-policy: keep`): the 9 old-name routes
+      (`istio-system/oan-<name>-sandbox-oan`) were deleted by hand.
+    - Grievance and DA services name their Frappe site after the public address, so the re-run made new sites
+      (`sandbox-grievance-service-oan...`, `sandbox-da-services-oan...`); the old sites, their databases and roles were
+      removed (no data in them). The farmer app's site is `farmer-app-service` and A2C's prod's `a2c-service.oan...`:
+      unchanged.
+    - farmer-app's `clear-cache` hook pod got no pull secret (the chart gives its hook pods none and its own
+      ServiceAccount has none): `ecr-creds` added to the ServiceAccounts `farmer-app-frappe`, `a2c-frappe`,
+      `grievance-frappe`, `da-services-frappe` (kubectl patch, like ECR-PULL.md's default ServiceAccounts; Helm keeps it).
+      **Prod's farmer app has the same gap** for its next upgrade.
+    - Checks: db-check (Commons, router, farmer) through PgBouncer; 41 names answer through nginx with the certificate;
+      real API routes 401; VM 25 % CPU, 62 % RAM.
+
 ## Open
 
-- **ATI DNS records**: the 40 names in [DNS-NAMES.txt](DNS-NAMES.txt), all A -> 10.1.165.208 (rancher-sandbox-oan
-  exists). Inside the cluster they already resolve.
+- **ATI DNS records**: the 41 names in [DNS-NAMES.txt](DNS-NAMES.txt), all A -> 10.1.165.208 (sandbox-rancher-oan included;
+  only the old rancher-sandbox-oan exists). Inside the cluster they already resolve.
 - WireGuard (UDP 51820 forwarded by ATI) for team members outside ATI's network.
 - The rancher volume (container images) will need part of the VG's 30 GB free if more apps come.

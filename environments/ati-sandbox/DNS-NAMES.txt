@@ -1,45 +1,46 @@
 # DNS records for the ATI UAT sandbox (oan-sandbox-01). For ATI's DNS team: every name below -> A 10.1.165.208.
-# Read from the cluster's Istio routes, APISIX routes and Ingresses on 2026-12-15 (41 names; rancher-sandbox-oan exists
-# already). A wildcard can't express *-sandbox-oan.ati.gov.et, so each name is its own record. Inside the cluster these
-# names already resolve (manifests/coredns-sandbox-names.yaml); the records are for people's browsers on ATI's network.
-agent-iam-sandbox-oan.ati.gov.et
-auditmanager-sandbox-oan.ati.gov.et
-awe-sandbox-oan.ati.gov.et
-consent-manager-partner-sandbox-oan.ati.gov.et
-consent-manager-sandbox-oan.ati.gov.et
-crop-registry-sandbox-oan.ati.gov.et
-da-app-sandbox-oan.ati.gov.et
-da-registry-sandbox-oan.ati.gov.et
-da-services-desk-sandbox-oan.ati.gov.et
-da-services-sandbox-oan.ati.gov.et
-farmer-app-service-desk-sandbox-oan.ati.gov.et
-farmer-app-service-sandbox-oan.ati.gov.et
-farmer-registry-sandbox-oan.ati.gov.et
-garage-sandbox-oan.ati.gov.et
-grievance-sandbox-oan.ati.gov.et
-grievance-service-desk-sandbox-oan.ati.gov.et
-grievance-service-sandbox-oan.ati.gov.et
-iam-staff-ui-sandbox-oan.ati.gov.et
-idgenerator-crop-sandbox-oan.ati.gov.et
-idgenerator-da-sandbox-oan.ati.gov.et
-idgenerator-farmer-sandbox-oan.ati.gov.et
-idgenerator-livestock-sandbox-oan.ati.gov.et
-kafka-sandbox-oan.ati.gov.et
-keycloak-sandbox-oan.ati.gov.et
-livestock-registry-sandbox-oan.ati.gov.et
-master-data-sandbox-oan.ati.gov.et
-master-data-ui-sandbox-oan.ati.gov.et
-odk-central-sandbox-oan.ati.gov.et
-partner-crop-sandbox-oan.ati.gov.et
-partner-da-sandbox-oan.ati.gov.et
-partner-farmer-sandbox-oan.ati.gov.et
-partner-livestock-sandbox-oan.ati.gov.et
-partner-management-partner-api-sandbox-oan.ati.gov.et
-partner-management-sandbox-oan.ati.gov.et
-rancher-sandbox-oan.ati.gov.et
-staff-crop-sandbox-oan.ati.gov.et
-staff-da-sandbox-oan.ati.gov.et
-staff-farmer-sandbox-oan.ati.gov.et
-staff-iam-sandbox-oan.ati.gov.et
-staff-livestock-sandbox-oan.ati.gov.et
-staff-portal-sandbox-oan.ati.gov.et
+# Names are sandbox-<name>-oan.ati.gov.et (values/domain.yaml hostPrefix + hostSuffix), read from the cluster's Istio
+# routes, APISIX routes and Ingresses on 2026-12-15 after the rename. A wildcard can't express sandbox-*-oan, so each
+# name is its own record. Inside the cluster they already resolve (manifests/coredns-sandbox-names.yaml).
+# rancher-sandbox-oan.ati.gov.et (the old Rancher name, already in ATI's DNS) still works until this list is live.
+sandbox-agent-iam-oan.ati.gov.et
+sandbox-auditmanager-oan.ati.gov.et
+sandbox-awe-oan.ati.gov.et
+sandbox-consent-manager-oan.ati.gov.et
+sandbox-consent-manager-partner-oan.ati.gov.et
+sandbox-crop-registry-oan.ati.gov.et
+sandbox-da-app-oan.ati.gov.et
+sandbox-da-registry-oan.ati.gov.et
+sandbox-da-services-desk-oan.ati.gov.et
+sandbox-da-services-oan.ati.gov.et
+sandbox-farmer-app-service-desk-oan.ati.gov.et
+sandbox-farmer-app-service-oan.ati.gov.et
+sandbox-farmer-registry-oan.ati.gov.et
+sandbox-garage-oan.ati.gov.et
+sandbox-grievance-oan.ati.gov.et
+sandbox-grievance-service-desk-oan.ati.gov.et
+sandbox-grievance-service-oan.ati.gov.et
+sandbox-iam-staff-ui-oan.ati.gov.et
+sandbox-idgenerator-crop-oan.ati.gov.et
+sandbox-idgenerator-da-oan.ati.gov.et
+sandbox-idgenerator-farmer-oan.ati.gov.et
+sandbox-idgenerator-livestock-oan.ati.gov.et
+sandbox-kafka-oan.ati.gov.et
+sandbox-keycloak-oan.ati.gov.et
+sandbox-livestock-registry-oan.ati.gov.et
+sandbox-master-data-oan.ati.gov.et
+sandbox-master-data-ui-oan.ati.gov.et
+sandbox-odk-central-oan.ati.gov.et
+sandbox-partner-crop-oan.ati.gov.et
+sandbox-partner-da-oan.ati.gov.et
+sandbox-partner-farmer-oan.ati.gov.et
+sandbox-partner-livestock-oan.ati.gov.et
+sandbox-partner-management-oan.ati.gov.et
+sandbox-partner-management-partner-api-oan.ati.gov.et
+sandbox-rancher-oan.ati.gov.et
+sandbox-staff-crop-oan.ati.gov.et
+sandbox-staff-da-oan.ati.gov.et
+sandbox-staff-farmer-oan.ati.gov.et
+sandbox-staff-iam-oan.ati.gov.et
+sandbox-staff-livestock-oan.ati.gov.et
+sandbox-staff-portal-oan.ati.gov.et

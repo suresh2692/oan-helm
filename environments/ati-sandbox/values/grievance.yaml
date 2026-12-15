@@ -37,7 +37,7 @@ frappe:
   nginx:
     environment:
       # The desk host (values/grievance-gateway.yaml desk.host) is not the site name, so nginx names the site itself.
-      frappeSiteNameHeader: grievance-service-sandbox-oan.ati.gov.et
+      frappeSiteNameHeader: sandbox-grievance-service-oan.ati.gov.et
       # Trust X-Forwarded-For from the RKE2 pod network (APISIX in front of nginx).
       upstreamRealIPAddress: 10.42.0.0/16
 
@@ -58,7 +58,7 @@ frappe:
 
   siteConfig:
     values:
-      host_name: https://grievance-service-sandbox-oan.ati.gov.et
+      host_name: https://sandbox-grievance-service-oan.ati.gov.et
     # No demo data on UAT.
     seed:
       enabled: false
@@ -66,4 +66,4 @@ frappe:
   jobs:
     createSite:
       forceCreate: false
-      siteName: grievance-service-sandbox-oan.ati.gov.et
+      siteName: sandbox-grievance-service-oan.ati.gov.et

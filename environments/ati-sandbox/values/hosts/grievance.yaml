@@ -9,39 +9,39 @@ iamServices:
   label: Agent
   enabled: 1
   sort_order: 20
-  base_url: "https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}"
+  base_url: "https://sandbox-staff-iam-oan.{{ .Values.global.baseDomain }}"
   provider_id: 1
-  issuer: "https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff"
+  issuer: "https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff"
   client_id: staff-portal
   application: grievance-service
 - key: staff
   label: Staff
   enabled: 1
   sort_order: 25
-  base_url: "https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}"
+  base_url: "https://sandbox-staff-iam-oan.{{ .Values.global.baseDomain }}"
   provider_id: 1
-  issuer: "https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff"
+  issuer: "https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff"
   client_id: staff-portal
   application: grievance-service
 - key: rbac
   label: RBAC
   enabled: 1
   sort_order: 90
-  base_url: "https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}"
+  base_url: "https://sandbox-staff-iam-oan.{{ .Values.global.baseDomain }}"
   provider_id: 1
-  issuer: "https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff"
+  issuer: "https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff"
   client_id: central-rbac
   application: grievance-service
 - key: beneficiary
   label: National ID (eSignet)
   enabled: 0
   sort_order: 30
-  base_url: "https://bene-iam-sandbox-oan.{{ .Values.global.baseDomain }}"
+  base_url: "https://sandbox-bene-iam-oan.{{ .Values.global.baseDomain }}"
   provider_id: 11
-  issuer: "https://esignet-sandbox-oan.{{ .Values.global.baseDomain }}"
+  issuer: "https://sandbox-esignet-oan.{{ .Values.global.baseDomain }}"
   default_roles:
   - Grievance Submitter
 
 farmerRegistry:
-  farmer_registry_url: "https://staff-farmer-sandbox-oan.{{ .Values.global.baseDomain }}"
+  farmer_registry_url: "https://sandbox-staff-farmer-oan.{{ .Values.global.baseDomain }}"
   farmer_register_id: a1a4d25a-1cd4-4356-abac-985a0b3c6bcd

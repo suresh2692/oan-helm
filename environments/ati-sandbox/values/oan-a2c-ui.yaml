@@ -2,9 +2,9 @@
 # staging channel), installed through Rancher (Apps -> Charts). No secrets here (Rancher shows these values).
 # The staging chart pins its own image (ui.image), so it is not set here.
 #
-# Public host a2c-sandbox-oan.ati.gov.et (the <name>-sandbox-oan.ati.gov.et form that ATI's *.ati.gov.et certificate covers; HOSTS.md):
+# Public host sandbox-a2c-oan.ati.gov.et (the <name>-sandbox-oan.ati.gov.et form that ATI's *.ati.gov.et certificate covers; HOSTS.md):
 #   browser -> Traefik (HTTPS ends) -> Ingress api6-gateway/apisix -> APISIX -> this chart's Ingress (class apisix)
-#   -> Service a2c-ui. The site calls the A2C API at a2c-service-sandbox-oan.ati.gov.et (release a2c-gateway's routes).
+#   -> Service a2c-ui. The site calls the A2C API at sandbox-a2c-service-oan.ati.gov.et (release a2c-gateway's routes).
 #
 # Needed in namespace a2c before an install:
 #   - Secret ecr-creds: the image is in our private ECR; a2c is in ecr.namespaces (values/ati-platform.yaml), so the
@@ -16,12 +16,12 @@ ui:
   imagePullSecrets:
     - name: ecr-creds
   env:
-    API_BASE_URL: https://a2c-service-sandbox-oan.ati.gov.et
+    API_BASE_URL: https://sandbox-a2c-service-oan.ati.gov.et
   ingress:
     enabled: true
     className: apisix
     hosts:
-      - host: a2c-sandbox-oan.ati.gov.et
+      - host: sandbox-a2c-oan.ati.gov.et
         paths:
           - path: /
             pathType: Prefix

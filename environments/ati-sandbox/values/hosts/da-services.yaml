@@ -7,8 +7,8 @@ iamServices:
   label: Agent
   enabled: 1
   sort_order: 20
-  base_url: "https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}"
+  base_url: "https://sandbox-staff-iam-oan.{{ .Values.global.baseDomain }}"
   provider_id: 1
-  issuer: "https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff"
+  issuer: "https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff"
   client_id: staff-portal
   application: oan-client

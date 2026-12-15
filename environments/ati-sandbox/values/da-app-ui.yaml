@@ -6,12 +6,12 @@ ui:
   imagePullSecrets:
   - name: ecr-creds
   env:
-    API_BASE_URL: https://da-services-sandbox-oan.ati.gov.et
+    API_BASE_URL: https://sandbox-da-services-oan.ati.gov.et
   ingress:
     enabled: true
     className: apisix
     hosts:
-    - host: da-app-sandbox-oan.ati.gov.et
+    - host: sandbox-da-app-oan.ati.gov.et
       paths:
       - path: /
         pathType: Prefix

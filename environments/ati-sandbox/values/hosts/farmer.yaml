@@ -3,43 +3,43 @@
 # own defaults; re-run it after a chart version or hostSuffix change, do not edit by hand. Only values that change
 # what the chart renders. The install script passes this file after values/domain.yaml, before values/farmer.yaml.
 global:
-  idGeneratorHostname: idgenerator-farmer-sandbox-oan.{{ .Values.global.baseDomain }}
-  registryHostname: farmer-registry-sandbox-oan.{{ .Values.global.baseDomain }}
-  keycloakIssuerUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff
-  staffPortalBaseUrl: https://farmer-registry-sandbox-oan.{{ .Values.global.baseDomain }}
-  masterDataTokenUrl: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+  idGeneratorHostname: sandbox-idgenerator-farmer-oan.{{ .Values.global.baseDomain }}
+  registryHostname: sandbox-farmer-registry-oan.{{ .Values.global.baseDomain }}
+  keycloakIssuerUrl: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff
+  staffPortalBaseUrl: https://sandbox-farmer-registry-oan.{{ .Values.global.baseDomain }}
+  masterDataTokenUrl: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
 registry:
   partnerApi:
     istio:
       virtualservice:
-        host: partner-farmer-sandbox-oan.{{ .Values.global.baseDomain }}
+        host: sandbox-partner-farmer-oan.{{ .Values.global.baseDomain }}
     envVars:
-      REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
-      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
-      KEYCLOAK_BASE_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
+      REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      KEYCLOAK_BASE_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}
   staffApi:
-    hostname: staff-farmer-sandbox-oan.{{ .Values.global.baseDomain }}
+    hostname: sandbox-staff-farmer-oan.{{ .Values.global.baseDomain }}
     istio:
       virtualservice:
-        host: staff-farmer-sandbox-oan.{{ .Values.global.baseDomain }}
+        host: sandbox-staff-farmer-oan.{{ .Values.global.baseDomain }}
     envVars:
-      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
-      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
-      KEYCLOAK_BASE_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      KEYCLOAK_BASE_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}
   staffUi:
     istio:
       virtualservice:
-        host: farmer-registry-sandbox-oan.{{ .Values.global.baseDomain }}
+        host: sandbox-farmer-registry-oan.{{ .Values.global.baseDomain }}
     envVars:
-      APP_URL: https://farmer-registry-sandbox-oan.{{ .Values.global.baseDomain }}
-      IAM_URL: https://staff-iam-sandbox-oan.{{ .Values.global.baseDomain }}
-      KEYCLOAK_LOGOUT_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/logout
-      PARTNER_INGEST_URL: https://partner-farmer-sandbox-oan.{{ .Values.global.baseDomain }}/partner/ingest_data?data_model=dcivc
-      REDIRECT_URL: https://farmer-registry-sandbox-oan.{{ .Values.global.baseDomain }}
-      VERIFY_SERVICE_URL: https://farmer-registry-sandbox-oan.{{ .Values.global.baseDomain }}/v1/verify
+      APP_URL: https://sandbox-farmer-registry-oan.{{ .Values.global.baseDomain }}
+      IAM_URL: https://sandbox-staff-iam-oan.{{ .Values.global.baseDomain }}
+      KEYCLOAK_LOGOUT_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/logout
+      PARTNER_INGEST_URL: https://sandbox-partner-farmer-oan.{{ .Values.global.baseDomain }}/partner/ingest_data?data_model=dcivc
+      REDIRECT_URL: https://sandbox-farmer-registry-oan.{{ .Values.global.baseDomain }}
+      VERIFY_SERVICE_URL: https://sandbox-farmer-registry-oan.{{ .Values.global.baseDomain }}/v1/verify
   celeryWorker:
     envVars:
-      REGISTRY_CELERY_WORKERS_MASTER_DATA_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
-      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
-      REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}
-      REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL: https://keycloak-sandbox-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+      REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}
+      REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL: https://sandbox-keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token

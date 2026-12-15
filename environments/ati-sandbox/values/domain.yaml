@@ -1,7 +1,9 @@
+# SANDBOX: every web address is sandbox-<name>-oan.ati.gov.et (hostPrefix + <name> + hostSuffix), one label under ati.gov.et,
+# so ATI's *.ati.gov.et certificate covers it. install/hosts-check.sh and tools/hosts-values.rb read hostPrefix too.
 # The ATI domain and how OAN's web addresses are named: the ONLY place they are set.
 #
-# Every OAN web address is <name><hostSuffix>.<baseDomain>: keycloak-sandbox-oan.ati.gov.et, staff-portal-sandbox-oan.ati.gov.et,
-# farmer-registry-sandbox-oan.ati.gov.et, ... One label under ati.gov.et, so ATI's *.ati.gov.et certificate covers each of
+# Every OAN web address is <name><hostSuffix>.<baseDomain>: sandbox-keycloak-oan.ati.gov.et, sandbox-staff-portal-oan.ati.gov.et,
+# sandbox-farmer-registry-oan.ati.gov.et, ... One label under ati.gov.et, so ATI's *.ati.gov.et certificate covers each of
 # them (a wildcard covers exactly one label: *.ati.gov.et does not cover keycloak.oan.ati.gov.et). The login cookie
 # domain is .<baseDomain> (.ati.gov.et): the only parent domain the OAN names share.
 #
@@ -16,4 +18,5 @@
 # redirect URIs); users' tokens issued under the old names stop working.
 global:
   baseDomain: ati.gov.et
-  hostSuffix: "-sandbox-oan"
+  hostPrefix: "sandbox-"   # SANDBOX (2026-12-15, the user's naming): sandbox-<name>-oan.ati.gov.et; prod has none
+  hostSuffix: "-oan"

@@ -32,7 +32,7 @@ frappe:
   nginx:
     environment:
       # The desk host (values/da-services-gateway.yaml desk.host) is not the site name, so nginx names the site itself.
-      frappeSiteNameHeader: da-services-sandbox-oan.ati.gov.et
+      frappeSiteNameHeader: sandbox-da-services-oan.ati.gov.et
       # Trust X-Forwarded-For from the RKE2 pod network (APISIX and the Istio gateway in front of nginx).
       upstreamRealIPAddress: 10.42.0.0/16
 
@@ -53,9 +53,9 @@ frappe:
 
   siteConfig:
     values:
-      host_name: https://da-services-sandbox-oan.ati.gov.et
+      host_name: https://sandbox-da-services-oan.ati.gov.et
 
   jobs:
     createSite:
       forceCreate: false
-      siteName: da-services-sandbox-oan.ati.gov.et
+      siteName: sandbox-da-services-oan.ati.gov.et

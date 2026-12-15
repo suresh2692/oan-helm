@@ -31,7 +31,7 @@ global:
   # Files and photos: Garage at garage-oan.<domain> (commons-services' object store route), not minio-farmer.<domain>.
   # The registry's API pods also use this name as their S3 endpoint (with minioSecure: true), so it needs DNS and the
   # certificate like every other public name. Buckets default, documents and templates exist (GARAGE.md).
-  minioHost: 'garage-sandbox-oan.{{ .Values.global.baseDomain }}'
+  minioHost: 'sandbox-garage-oan.{{ .Values.global.baseDomain }}'
 
 registry:
   # Database creation (farmer_registry and its user) as the registry server's admin: straight to the server.
@@ -111,7 +111,7 @@ registry:
   staffUi:
     envVars:
       # Same as the chart's default except the image host (the chart's default names minio-farmer.<domain>).
-      CSP_SRC_IMG: 'self blob: data: https://garage-sandbox-oan.{{ .Values.global.baseDomain }} https://tile.openstreetmap.org'
+      CSP_SRC_IMG: 'self blob: data: https://sandbox-garage-oan.{{ .Values.global.baseDomain }} https://tile.openstreetmap.org'
     istio:
       virtualservice:
         gateway: istio-system/oan

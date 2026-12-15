@@ -92,7 +92,7 @@ openssl x509 -in "$leaf" -noout -checkend 2592000 >/dev/null || echo "WARNING: t
 if [ -s "$d/rest.pem" ]; then v=$(openssl verify -CAfile $CAS -untrusted "$d/rest.pem" "$leaf" 2>&1 | tail -1)
 else v=$(openssl verify -CAfile $CAS "$leaf" 2>&1 | tail -1); fi
 case $v in *": OK") echo "check: chain verifies against the node public CAs";; *) fail "the chain does not verify: $v";; esac
-host=keycloak$suffix.$domain
+host=${prefix:-}keycloak$suffix.$domain
 if openssl x509 -in "$leaf" -noout -checkhost "$host" | grep -q "does match"; then
   echo "check: covers $host (and every <name>$suffix.$domain)"
 else

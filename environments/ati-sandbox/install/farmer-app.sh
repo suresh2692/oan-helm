@@ -47,7 +47,8 @@ gw_archive=$(fetch $gw_chart develop)
 domain_name=$(awk '/^[[:space:]]*baseDomain:/{gsub(/["'\'']/, "", $2); print $2}' values/domain.yaml)
 suffix=$(awk '/^[[:space:]]*hostSuffix:/{gsub(/["'\'']/, "", $2); print $2}' values/domain.yaml)
 [ -n "$domain_name" ] || die "global.baseDomain not found in values/domain.yaml"
-api="farmer-app-service$suffix.$domain_name"
+prefix=$(awk '/^[[:space:]]*hostPrefix:/{gsub(/["'\'']/, "", $2); print $2}' values/domain.yaml)   # SANDBOX: "sandbox-"
+api="${prefix}farmer-app-service$suffix.$domain_name"
 printf 'frappe:\n  siteConfig:\n    values:\n      host_name: https://%s\n' "$api" > "$tmp/app-public.yaml"
 printf 'hosts:\n- %s\n' "$api" > "$tmp/gw-public.yaml"
 echo "== $app_release: $(basename "$app_archive") (sha256 ok); $gw_release: $(basename "$gw_archive") (sha256 ok)"

@@ -85,48 +85,48 @@ ingress:
   gatewayName: oan
   tlsSecretName: ""          # HTTPS ends at the host's nginx, not in the cluster
   routes:
-  - host: keycloak-sandbox-oan
+  - host: sandbox-keycloak-oan
     namespace: commons
     service: commons-keycloak
     port: 80
-    why: "openg2p-commons-base fixes its own Keycloak route as keycloak.<domain> (chart template); the sandbox name is keycloak-sandbox-oan (values/hosts/commons-base.yaml)."
+    why: "openg2p-commons-base fixes its own Keycloak route as keycloak.<domain> (chart template); the sandbox name is sandbox-keycloak-oan (values/hosts/commons-base.yaml)."
   # Prod's service routes, same targets, sandbox names:
-  - host: grievance-service-sandbox-oan
+  - host: sandbox-grievance-service-oan
     namespace: api6-gateway
     service: apisix-gateway
     port: 80
     why: "Grievance API and socket.io: APISIX routes of release grievance-gateway (values/grievance-gateway.yaml)."
-  - host: grievance-service-desk-sandbox-oan
+  - host: sandbox-grievance-service-desk-oan
     namespace: grievance
     service: grievance-frappe
     port: 8080
     why: "Grievance Frappe desk, straight to Frappe's nginx (the gateway chart's desk route only answers HTTPS at APISIX; HTTPS ends at the host's nginx here)."
-  - host: grievance-sandbox-oan
+  - host: sandbox-grievance-oan
     namespace: api6-gateway
     service: apisix-gateway
     port: 80
     why: "Grievance UI: Ingress class apisix of release grievance-ui (values/grievance-ui.yaml)."
-  - host: farmer-app-service-sandbox-oan
+  - host: sandbox-farmer-app-service-oan
     namespace: api6-gateway
     service: apisix-gateway
     port: 80
     why: "farmer app API (mobile BFF): APISIX routes of release farmer-app-gateway, by host."
-  - host: farmer-app-service-desk-sandbox-oan
+  - host: sandbox-farmer-app-service-desk-oan
     namespace: farmer-app
     service: farmer-app-frappe
     port: 8080
     why: "farmer app's Frappe desk (admin); nginx sends the site name farmer-app-service as Host."
-  - host: da-services-sandbox-oan
+  - host: sandbox-da-services-oan
     namespace: api6-gateway
     service: apisix-gateway
     port: 80
     why: "DA services API: APISIX routes of release da-services-gateway (values/da-services-gateway.yaml)."
-  - host: da-services-desk-sandbox-oan
+  - host: sandbox-da-services-desk-oan
     namespace: da-app
     service: da-services-frappe
     port: 8080
     why: "DA services Frappe desk, straight to Frappe's nginx (desk.enabled false in values/da-services-gateway.yaml)."
-  - host: da-app-sandbox-oan
+  - host: sandbox-da-app-oan
     namespace: api6-gateway
     service: apisix-gateway
     port: 80

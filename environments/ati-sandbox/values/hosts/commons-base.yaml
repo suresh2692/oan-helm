@@ -3,12 +3,12 @@
 # own defaults; re-run it after a chart version or hostSuffix change, do not edit by hand. Only values that change
 # what the chart renders. The install script passes this file after values/domain.yaml, before values/commons-base.yaml.
 global:
-  keycloakBaseUrl: https://keycloak-sandbox-oan.{{ tpl .Values.global.baseDomain $ }}
-  kafkaUiHostname: kafka-sandbox-oan.{{ tpl .Values.global.baseDomain $ }}
-  minioHostname: minio-sandbox-oan.{{ tpl .Values.global.baseDomain $ }}
+  keycloakBaseUrl: https://sandbox-keycloak-oan.{{ tpl .Values.global.baseDomain $ }}
+  kafkaUiHostname: sandbox-kafka-oan.{{ tpl .Values.global.baseDomain $ }}
+  minioHostname: sandbox-minio-oan.{{ tpl .Values.global.baseDomain $ }}
 keycloak:
   extraEnvVars:
   - name: KC_HOSTNAME
-    value: keycloak-sandbox-oan.{{ tpl .Values.global.baseDomain $ }}
+    value: sandbox-keycloak-oan.{{ tpl .Values.global.baseDomain $ }}
   - name: KC_HOSTNAME_STRICT
     value: 'false'
