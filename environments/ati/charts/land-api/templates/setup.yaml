@@ -72,6 +72,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 1001                # the image's user (openg2p)
         runAsGroup: 1001
+        fsGroup: 1001                  # the mounted Secret files (mode 0440) belong to this group, so the user can read them
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: setup

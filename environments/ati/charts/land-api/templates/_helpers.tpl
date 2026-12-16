@@ -101,8 +101,8 @@ LAND_SVC_PARTNER_SIGNING_KID: {{ printf "%s-%s" $v.partner.kidPrefix (sha256sum 
 {{- end -}}
 {{- end -}}
 {{- if .Values.route.enabled -}}
-{{- if not (lookup "networking.istio.io/v1" "Gateway" .Values.route.namespace .Values.route.gatewayName) -}}
-{{- fail (printf "Gateway %s/%s is missing: install ati-platform with ingress.enabled first" .Values.route.namespace .Values.route.gatewayName) -}}
+{{- if not (lookup "networking.istio.io/v1" "Gateway" .Values.route.gatewayNamespace .Values.route.gatewayName) -}}
+{{- fail (printf "Gateway %s/%s is missing: install ati-platform with ingress.enabled first" .Values.route.gatewayNamespace .Values.route.gatewayName) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

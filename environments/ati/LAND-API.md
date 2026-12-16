@@ -7,7 +7,11 @@ change requests through the registry's Partner API. On ATI it runs like dev and 
 **`https://nrlais-oan.ati.gov.et/v1/lookups`** only (like `https://nrlais.qa.oanstaging.com`; every other path 404s).
 The dashboard and `/api/*` have no login, so they stay internal (`kubectl port-forward`, below).
 
-Status (2026-12-16): **prepared, not installed.** Still needed: the NRLAIS address and key from ATI, and DNS for the name.
+Status: **installed 2026-12-16**, release revision 2 (`land-api` 0.1.2), all pods running; the setup Job made the
+service-db database and login, the registry login, Keycloak client `nrlais-reader` and partner `nrlais-land-partner`
+(key `nrlais-ati-3d7276ee154b`); a queue fill read the registry view (0 lands pending). The route answers through the
+ingress (`/v1/lookups` 405 to GET, `/` 404). **Still needed:** the NRLAIS address and key (every lookup fails with
+`Missing required env vars: LAND_SVC_NRLAIS_BASE_URL, LAND_SVC_NRLAIS_API_KEY` until then) and DNS for the name.
 
 ## What is installed
 
@@ -21,10 +25,10 @@ garage-ui) wraps the service's chart, **unchanged**, in
 | Piece | What it is |
 |---|---|
 | Deployments `-api`, `-worker`, `-control`, `-beat`, `-redis` | the service's chart: UI/API (port 8000), the NRLAIS lookup worker, housekeeping worker, the scheduler (exactly one), Redis (memory only) |
-| Image | `eoan/land-api-integration/land-api-service:0.1.0-develop.3@sha256:584bd9d4…` from ECR (Jenkins `farmer-services/oan-land-api-integration` build 3), pulled with the namespace's `ecr-creds` (ati-platform, values `ecr.namespaces`); Redis `redis:7.4.12-alpine@sha256:7f7d30b7…` |
+| Image | `eoan/land-api-integration/land-api-service:0.1.0-develop.3` from ECR (Jenkins `farmer-services/oan-land-api-integration` build 3; the repository's tags are immutable, digest `sha256:584bd9d4…` recorded in the values; the service's chart can't take `tag@digest`: it puts the tag in a label), pulled with the namespace's `ecr-creds` (ati-platform, values `ecr.namespaces`); Redis `redis:7.4.12-alpine@sha256:7f7d30b7…` |
 | Secret `oan-land-api-integration` | every key is an environment variable of the pods. Generated on the first install and kept: the service's database password, the registry login's password, `LAND_SVC_LOOKUP_API_KEY` (the API key `POST /v1/lookups` checks), the Keycloak client secret, the partner signing key (RSA). Written from the values: the database and Keycloak settings, the partner id and key id. Copied at each upgrade: `LAND_SVC_NRLAIS_API_KEY` from Secret `land-api-nrlais` |
 | Job `oan-land-api-integration-setup` | pre-install and pre-upgrade hook, in the service's image ([files/land-api-setup.py](charts/land-api/files/land-api-setup.py)); idempotent; the pods start only after it succeeded. Below |
-| VirtualService `istio-system/oan-nrlais` | `nrlais-oan.<domain>`, prefix `/v1/lookups` only → `oan-land-api-integration-api:8000` |
+| VirtualService `farmer-services/oan-nrlais` (on Gateway `istio-system/oan`) | `nrlais-oan.<domain>`, prefix `/v1/lookups` only → `oan-land-api-integration-api:8000` |
 
 Not used from the service's chart: its PostgreSQL (ATI's new block disks don't attach: ATI-HARVESTER-HOTPLUG; the
 database is on service-db instead), its IAM-role ECR pull secret (ATI's nodes have no AWS role) and its VirtualService
@@ -62,6 +66,8 @@ the land service still works through its own hourly sweep of the view.
 ## Before the install, in order
 
 1. **Namespace `farmer-services`**: created in Rancher (done 2026-12-16).
+
+Steps 2 and 3 were done 2026-12-16 (ati-platform revision 18; the four Secrets in `farmer-services`).
 2. **ati-platform** with `farmer-services` in `ecr.namespaces` ([values/ati-platform.yaml](values/ati-platform.yaml)):
    `DIFF=1 install/ati-platform.sh`, then without `DIFF`. Adds the CronJob's namespace and a Role + RoleBinding there;
    the Secret `farmer-services/ecr-creds` follows at the CronJob's next run (or trigger it: ECR-PULL.md).
@@ -105,7 +111,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://nrlais-oan.ati.gov.et/v1/lookup
 | Change | How |
 |---|---|
 | NRLAIS key changes | edit Secret `land-api-nrlais`, then `install/land-api.sh` (copies it in; the script restarts the pods when their Secret changed) |
-| A newer service build | `image.tag` in `values/land-api.yaml` (tag + digest of the new build); if its chart changed, copy the new `helm/oan-land-api-integration` into `charts/land-api/charts/`, bump `charts/land-api` `version`, `install/publish-chart.sh land-api`; then `install/land-api.sh` |
+| A newer service build | `image.tag` in `values/land-api.yaml` (the new build's tag; note its digest in the comment); if its chart changed, copy the new `helm/oan-land-api-integration` into `charts/land-api/charts/`, bump `charts/land-api` `version`, `install/publish-chart.sh land-api`; then `install/land-api.sh` |
 | The mapping | `values/land-api-mapping.yaml` (keep it equal to the repository's `mapping.yaml` of the image's commit), `install/land-api.sh` |
 | New signing key | delete key `LAND_SVC_PARTNER_SIGNING_PRIVATE_KEY_PEM` from Secret `oan-land-api-integration`, `install/land-api.sh`: a new key and key id, the old key revoked in Partner Management |
 | An admin password changed | `install/land-api-secrets.sh` again (the copies follow their source) |

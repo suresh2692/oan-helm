@@ -8,7 +8,7 @@ description: >-
   partner nrlais-land-partner in Partner Management) and its public route (only POST /v1/lookups) on the Istio
   ingress Gateway. Values in environments/ati/values/land-api.yaml (LAND-API.md).
 type: application
-version: 0.1.0
+version: 0.1.2
 appVersion: "0.1.0-develop.3"
 # charts/oan-land-api-integration is a subchart by being in charts/ (no dependencies entry, so no lock file or
 # repository to fetch from). Its values are under the key oan-land-api-integration.

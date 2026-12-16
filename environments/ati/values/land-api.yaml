@@ -9,10 +9,13 @@
 
 oan-land-api-integration:
   # The last green develop build (Jenkins farmer-services/oan-land-api-integration #3, 2026-12-15, the source commit
-  # the chart in charts/land-api/charts/ comes from), pinned to its digest (the OCI index; amd64 inside).
+  # the chart in charts/land-api/charts/ comes from). Pinned by its tag: the repository has IMMUTABLE tags (made so by
+  # that build, ci/ecr_repository.py), so the tag can never point at another image. Its digest (OCI index, amd64
+  # inside), checked 2026-12-16: sha256:584bd9d43bdd6483905780148c7c159b782610fcc4f23782a09fa6b19ebce8c0. A
+  # "tag@digest" here is refused: the service's chart puts the tag in the label app.kubernetes.io/version.
   image:
     repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/eoan/land-api-integration/land-api-service
-    tag: "0.1.0-develop.3@sha256:584bd9d43bdd6483905780148c7c159b782610fcc4f23782a09fa6b19ebce8c0"
+    tag: "0.1.0-develop.3"
 
   # The chart's own Redis (Celery broker + the NRLAIS request pacer; memory only, emptyDir), pinned: redis:7.4.12-alpine,
   # the digest redis:7-alpine (the chart's default) pointed at on 2026-12-16.

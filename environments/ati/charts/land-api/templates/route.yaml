@@ -1,5 +1,6 @@
 {{- /* Public route (values route): https://<host><hostSuffix>.<baseDomain> on the Istio ingress Gateway, only the listed
-     path prefixes, to the API Service; any other path on the name has no route, so Istio answers 404. */ -}}
+     path prefixes, to the API Service; any other path on the name has no route, so Istio answers 404. In the release
+     namespace, like the registries' routes. */ -}}
 {{- if .Values.route.enabled }}
 {{- include "landApi.validate" . }}
 {{- $fqdn := printf "%s%s.%s" .Values.route.host (.Values.global.hostSuffix | default "") .Values.global.baseDomain }}
@@ -9,14 +10,14 @@ apiVersion: networking.istio.io/v1
 kind: VirtualService
 metadata:
   name: {{ .Values.route.gatewayName }}-{{ .Values.route.host }}
-  namespace: {{ .Values.route.namespace }}
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "landApi.labels" . | nindent 4 }}
   annotations:
     {{- include "landApi.keep" . | nindent 4 }}
     field.cattle.io/description: "https://{{ $fqdn }}{{ join "," .Values.route.paths }} -> {{ $api }}:{{ $sub.api.service.port }} (land API, land-api chart; other paths 404)."
 spec:
-  gateways: [{{ .Values.route.namespace }}/{{ .Values.route.gatewayName }}]
+  gateways: [{{ .Values.route.gatewayNamespace }}/{{ .Values.route.gatewayName }}]
   hosts: ['{{ $fqdn }}']
   http:
     - match:

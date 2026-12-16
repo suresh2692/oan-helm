@@ -80,13 +80,14 @@ setup:
     limits: {memory: 256Mi}
 
 # Public route on the Istio ingress Gateway (made by ati-platform): https://<host><hostSuffix>.<baseDomain>, only
-# the listed path prefixes, to the API Service; anything else on the name gets 404. Only POST /v1/lookups checks an
+# the listed path prefixes, to the API Service; anything else on the name gets 404. The VirtualService is in the
+# release namespace (the Gateway takes routes for *.<domain> from any namespace, as the registries' are). Only POST /v1/lookups checks an
 # API key (LAND_SVC_LOOKUP_API_KEY): the dashboard and /api/* have no login and must not be listed.
 route:
   enabled: true
   host: nrlais
   paths: [/v1/lookups]
-  namespace: istio-system
+  gatewayNamespace: istio-system
   gatewayName: oan
 
 # The service's chart. ATI: the image from ECR through the namespace's ecr-creds Secret (ati-platform, values ecr),

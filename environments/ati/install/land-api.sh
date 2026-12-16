@@ -34,7 +34,7 @@ fi
 if [ "${DIFF:-0}" = 1 ]; then
   $HELM template $rel "$chart" -n $ns -f "$domain" -f - --set-file "oan-land-api-integration.mapping=$mapping" \
       --dry-run=server --no-hooks < values/land-api.yaml \
-    | $KUBECTL diff --server-side --force-conflicts -f - || true
+    | $KUBECTL diff -n $ns --server-side --force-conflicts -f - || true   # -n: the service's chart leaves namespace out
   exit 0
 fi
 # The pods read the Secret as environment variables, which only a restart reloads (the service's chart rolls its pods
