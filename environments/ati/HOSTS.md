@@ -63,6 +63,9 @@ script, as in `install/farmer.sh`). If it is forgotten, the install script stops
 The Garage UI (release `garage-ui`, [GARAGE-UI.md](GARAGE-UI.md)) adds `garage-ui` (`garage-ui-oan.ati.gov.et`): one more
 A record → 10.1.165.53, not requested yet.
 
+The land API (release `oan-land-api-integration`, [LAND-API.md](LAND-API.md)) adds `nrlais` (`nrlais-oan.ati.gov.et`,
+only `POST /v1/lookups`): one more A record → 10.1.165.53, not requested yet.
+
 The farmer app backend (FARMER-APP.md, installed 2026-12-08) adds `farmer-app-service` (its API, routed by ati-platform
 to APISIX) and `farmer-app-service-desk` (its Frappe desk), each `-oan.ati.gov.et`: two more A records, not in ATI's DNS
 yet. Grievance's and DA's names were not in ATI's DNS either on 2026-12-08.

@@ -1,0 +1,22 @@
+apiVersion: v2
+name: land-api
+description: >-
+  NRLAIS land lookups for the ATI farmer registry (oan-land-api-integration): the service's own chart, unchanged, in
+  charts/oan-land-api-integration (from Centre-for-Open-Societal-Systems/oan-land-api-integration, helm/, commit
+  6f15f174), plus what ATI needs around it: its Secret (generated on the first install and kept), a setup Job (its
+  database and login on service-db, a read-only login on the registry's land view, Keycloak client nrlais-reader,
+  partner nrlais-land-partner in Partner Management) and its public route (only POST /v1/lookups) on the Istio
+  ingress Gateway. Values in environments/ati/values/land-api.yaml (LAND-API.md).
+type: application
+version: 0.1.0
+appVersion: "0.1.0-develop.3"
+# charts/oan-land-api-integration is a subchart by being in charts/ (no dependencies entry, so no lock file or
+# repository to fetch from). Its values are under the key oan-land-api-integration.
+annotations:
+  oan.org/environment: ati
+  oan.org/upstream-chart: https://github.com/Centre-for-Open-Societal-Systems/oan-land-api-integration/tree/6f15f174dbc225f8e853371b380d93ced51e4b40/helm/oan-land-api-integration
+  # Rancher (Apps → Charts, repository ati-helm): display name and the release name/namespace it offers.
+  catalog.cattle.io/display-name: Land API (NRLAIS land lookups)
+  catalog.cattle.io/release-name: oan-land-api-integration
+  catalog.cattle.io/namespace: farmer-services
+  catalog.cattle.io/kube-version: ">=1.30.0-0"

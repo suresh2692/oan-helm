@@ -33,6 +33,7 @@ ATI-specific differences kept here.
 | Crop (`openg2p-cropsown-registry` 1.0.0-staging.60, ns `crop`), livestock (`openg2p-livestock-registry` 1.0.0-rc.484, ns `live`), DA (`openg2p-da-registry` 1.0.1-staging.1, ns `da-registry`) | **installed 2026-12-04**, `-oan` names since 2026-12-05 (crop and livestock revision 2, DA revision 3); all workloads up, Helm status failed at the IAM registration hook (their 07:36 UTC run came before ATI's DNS); db-seed and sanity run on a re-run (re-run `install/crop.sh`, `install/livestock.sh`, `install/da.sh`; HOSTS.md) | [HOSTS.md](HOSTS.md) |
 | Farmer app backend (mobile BFF `oan_farmer_app_service`: `oan-farmer-app-service` 0.0.1-staging.6 + APISIX routes `oan-farmer-app-gateway` 0.0.1-develop.10, ns `farmer-app`) | **installed 2026-12-08** (API and desk answer through the ingress). Open: DNS for `farmer-app-service-oan` + `farmer-app-service-desk-oan`; farmer login needs a decision (the chart offers only eSignet, which is off on ATI); grievance calls answer 503 until `grievance-service-oan` has DNS; APISIX rate limits see a node's address, not the client's (FARMER-APP.md, Notes) | [FARMER-APP.md](FARMER-APP.md) |
 | DA services + DA app UI (`oan-da-services` / `oan-da-services-gateway` 0.0.11-staging.19, `oan-da-app-ui` 0.0.1-staging.11, ns `da-app`; not the DA registry) | **configured 2026-12-07**: `install/da-app.sh` after ati-platform (ECR + routes); DNS for `da-app-oan`, `da-services-oan`, `da-services-desk-oan` | [DA-APP.md](DA-APP.md) |
+| Land API (NRLAIS land lookups, `oan-land-api-integration` 0.1.0-develop.3, ns `farmer-services`, like dev/QA) at `nrlais-oan.ati.gov.et/v1/lookups` only: own chart and release (`land-api` chart, release `oan-land-api-integration`), database on service-db, setup Job for the logins, Keycloak client and partner | **prepared 2026-12-16, not installed**: needs ati-platform with `farmer-services` in `ecr.namespaces`, `install/land-api-secrets.sh`, then `install/land-api.sh`; from ATI: the NRLAIS address and key, DNS for `nrlais-oan` | [LAND-API.md](LAND-API.md) |
 
 **`ati-platform`** (release in `infra`, `install/ati-platform.sh`) holds everything the environment adds to the cluster
 besides Istio: Services for the VMs, the HAProxy proxy (PostgreSQL + Garage S3), the Commons names `commons-postgresql`
@@ -44,6 +45,8 @@ database or object store. Secrets stay outside Helm: `infra/ecr-refresh-aws` (EC
 `istio-system/oan-tls` of `install/tls-secret.sh` (ISTIO.md).
 The Garage UI is a separate release, **`garage-ui`** (`install/garage-ui.sh`, after the platform and Commons;
 [GARAGE-UI.md](GARAGE-UI.md)); ati-platform gives it the Service `infra/garage-admin` in front of the Garage VMs.
+The land API is one too, **`oan-land-api-integration`** in `farmer-services` (chart `land-api`, `install/land-api.sh`;
+[LAND-API.md](LAND-API.md)): the service's own chart unchanged inside, plus its Secret, setup Job and route.
 
 ## Address map (10.1.165.0/24)
 

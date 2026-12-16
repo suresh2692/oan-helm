@@ -1,0 +1,104 @@
+# land-api chart defaults (LAND-API.md). The environment's values: environments/ati/values/land-api.yaml, after
+# values/domain.yaml. The service's own settings are under oan-land-api-integration (its chart's values.yaml).
+global:
+  baseDomain: ""                       # values/domain.yaml
+  hostSuffix: ""                       # values/domain.yaml
+
+# The service's Secret: the subchart's existingSecret, every key an environment variable of every pod. Made by this
+# chart. The passwords, the lookup API key, the Keycloak client secret and the partner signing key are generated on
+# the first install and then read back (never regenerated); the connection settings below are written into it too,
+# so the service and the setup Job always use the same ones. Must equal oan-land-api-integration.existingSecret.
+secretName: oan-land-api-integration
+
+# NRLAIS. The public API key is ATI's, not generated: Secret <keySecret> (key <keySecretKey>) in the release
+# namespace, made by hand (Rancher → Storage → Secrets), then an upgrade copies it into the service's Secret. Until it
+# exists every pod runs and each lookup fails with "Missing required env vars". The address is
+# oan-land-api-integration.env.LAND_SVC_NRLAIS_BASE_URL.
+nrlais:
+  keySecret: land-api-nrlais
+  keySecretKey: api-key
+
+# The service's own database (queue, failure ledger, run log, analytics): on service-db (oan-service-db-01) through
+# db-proxy/service-db (HAProxy -> PgBouncer). The setup Job makes the login and the database as service-db's admin.
+controlDb:
+  host: service-db.db-proxy.svc.cluster.local
+  port: 5432
+  database: land_api_service_db
+  user: land_api
+  adminUser: postgres
+  adminSecret: oan-frappe-common-db    # service-db's postgres password: install/frappe-db-secret.sh <namespace> ...
+  adminSecretKey: password
+
+# The registry database: a read-only login on the view the registry makes for this service. The service reads
+# through readHost (the replica); the setup Job makes the login on the primary (adminHost) as the registry server's
+# admin. The registry itself re-grants the view to this login whenever it recreates the view.
+registryDb:
+  readHost: registry-db-read.db-proxy.svc.cluster.local
+  readPort: 5432
+  adminHost: registry-db.db-proxy.svc.cluster.local
+  adminPort: 5432
+  database: farmer_registry
+  user: oan_land_reader
+  view: oan_land_enrichment_candidates
+  adminUser: postgres
+  adminSecret: registry-db-admin       # copy of db-proxy/registry-db-admin: install/land-api-secrets.sh
+  adminSecretKey: postgres-password
+
+# Keycloak: the confidential client <clientId> (service account only) in <realm>, given the client role readerRole
+# (it reads change requests through the registry's staff API). The setup Job signs in as the master realm's admin.
+keycloak:
+  url: http://commons-keycloak.commons.svc.cluster.local
+  realm: staff
+  clientId: nrlais-reader
+  readerRole:
+    client: farmer-registry-staff-portal
+    role: Data Supervisor
+  adminUser: admin
+  adminSecret: commons-keycloak        # copy of commons/commons-keycloak: install/land-api-secrets.sh
+  adminSecretKey: admin-password
+
+# Partner Management: the partner <id> with this service's public key, approved. The service signs its messages to
+# the registry's Partner API with the private key; key id = <kidPrefix>-<first 12 hex of the key's SHA-256>, so a
+# new key gets a new id and the old one is revoked. The setup Job uses the staff-portal service account, as the
+# registry's Partner API does.
+partner:
+  id: nrlais-land-partner
+  name: NRLAIS land service
+  org: NRLAIS
+  kidPrefix: nrlais-ati
+  pmUrl: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
+  pmClientId: commons-services-staff-portal
+  pmSecret: commons-services-staff-portal   # copy of commons/commons-services-staff-portal: install/land-api-secrets.sh
+  pmSecretKey: client_secret
+
+# The setup Job (pre-install and pre-upgrade hook, in the release namespace, in the service's image): everything
+# above, idempotent. The pods start only after it succeeded.
+setup:
+  enabled: true
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+# Public route on the Istio ingress Gateway (made by ati-platform): https://<host><hostSuffix>.<baseDomain>, only
+# the listed path prefixes, to the API Service; anything else on the name gets 404. Only POST /v1/lookups checks an
+# API key (LAND_SVC_LOOKUP_API_KEY): the dashboard and /api/* have no login and must not be listed.
+route:
+  enabled: true
+  host: nrlais
+  paths: [/v1/lookups]
+  namespace: istio-system
+  gatewayName: oan
+
+# The service's chart. ATI: the image from ECR through the namespace's ecr-creds Secret (ati-platform, values ecr),
+# not the chart's own IAM-role pull secret; the database on service-db, not the bundled PostgreSQL (ATI's new block
+# disks do not attach); the route above, not the chart's (it names a dev gateway).
+oan-land-api-integration:
+  existingSecret: oan-land-api-integration
+  ecrPullSecret:
+    enabled: false
+  imagePullSecrets:
+    - name: ecr-creds
+  postgres:
+    enabled: false
+  virtualService:
+    enabled: false

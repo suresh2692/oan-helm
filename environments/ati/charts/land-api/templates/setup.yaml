@@ -1,0 +1,141 @@
+{{- /* The setup Job (values setup; script files/land-api-setup.py), a pre-install and pre-upgrade hook in the release
+     namespace, in the service's own image: the database and login on service-db, the read-only login on the registry's
+     land view, Keycloak client <keycloak.clientId>, partner <partner.id> with the signing key. Idempotent. Being a
+     pre-hook, it runs before the pods start (or roll); if it fails nothing else is applied. Its Secret holds the same
+     generated values as the service's Secret (same render) and is deleted once the Job succeeds. */ -}}
+{{- if .Values.setup.enabled }}
+{{- include "landApi.validate" . }}
+{{- include "landApi.gen" . }}
+{{- $g := index .Values "_landApi" }}
+{{- $sub := index .Values "oan-land-api-integration" }}
+{{- $name := printf "%s-setup" .Values.secretName }}
+{{- $hook := dict "helm.sh/hook" "pre-install,pre-upgrade" }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "landApi.labels" . | nindent 4 }}
+  annotations:
+    {{- toYaml (merge (dict "helm.sh/hook-weight" "-5" "helm.sh/hook-delete-policy" "before-hook-creation,hook-succeeded") $hook) | nindent 4 }}
+type: Opaque
+data:
+  control-password: {{ index $g "POSTGRES_PASSWORD" | b64enc }}
+  reader-password: {{ index $g "LAND_SVC_ODOO_PGPASSWORD" | b64enc }}
+  client-secret: {{ index $g "LAND_SVC_KEYCLOAK_CLIENT_SECRET" | b64enc }}
+  partner-key.pem: {{ index $g "LAND_SVC_PARTNER_SIGNING_PRIVATE_KEY_PEM" | b64enc }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "landApi.labels" . | nindent 4 }}
+  annotations:
+    {{- toYaml (merge (dict "helm.sh/hook-weight" "-5" "helm.sh/hook-delete-policy" "before-hook-creation") $hook) | nindent 4 }}
+data:
+  land-api-setup.py: |
+    {{- .Files.Get "files/land-api-setup.py" | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "landApi.labels" . | nindent 4 }}
+  annotations:
+    {{- /* the previous run's Job (and its log) stays until the next install or upgrade */}}
+    {{- toYaml (merge (dict "helm.sh/hook-weight" "0" "helm.sh/hook-delete-policy" "before-hook-creation") $hook) | nindent 4 }}
+    field.cattle.io/description: "Land API setup (land-api chart): database {{ .Values.controlDb.database }} on service-db, login {{ .Values.registryDb.user }} on the registry's {{ .Values.registryDb.view }}, Keycloak client {{ .Values.keycloak.clientId }}, partner {{ .Values.partner.id }}. Runs before every install/upgrade."
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        {{- include "landApi.labels" . | nindent 8 }}
+        app.kubernetes.io/component: setup
+      annotations:
+        sidecar.istio.io/inject: "false"
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with $sub.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001                # the image's user (openg2p)
+        runAsGroup: 1001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: setup
+          image: {{ printf "%s:%s" (required "oan-land-api-integration.image.repository is required" $sub.image.repository) (required "oan-land-api-integration.image.tag is required" $sub.image.tag) | quote }}
+          imagePullPolicy: IfNotPresent
+          command: [python3, -I, /scripts/land-api-setup.py]
+          env:
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+            {{- range $key, $value := include "landApi.settings" . | fromYaml }}
+            - {name: {{ $key }}, value: {{ $value | toString | quote }}}
+            {{- end }}
+            - {name: CONTROL_ADMIN_USER, value: {{ .Values.controlDb.adminUser | quote }}}
+            - {name: REGISTRY_ADMIN_HOST, value: {{ .Values.registryDb.adminHost | quote }}}
+            - {name: REGISTRY_ADMIN_PORT, value: {{ .Values.registryDb.adminPort | quote }}}
+            - {name: REGISTRY_ADMIN_USER, value: {{ .Values.registryDb.adminUser | quote }}}
+            - {name: REGISTRY_VIEW, value: {{ .Values.registryDb.view | quote }}}
+            - {name: KEYCLOAK_URL, value: {{ .Values.keycloak.url | quote }}}
+            - {name: KEYCLOAK_REALM, value: {{ .Values.keycloak.realm | quote }}}
+            - {name: KEYCLOAK_ADMIN_USER, value: {{ .Values.keycloak.adminUser | quote }}}
+            - {name: READER_ROLE_CLIENT, value: {{ .Values.keycloak.readerRole.client | quote }}}
+            - {name: READER_ROLE, value: {{ .Values.keycloak.readerRole.role | quote }}}
+            - {name: PARTNER_NAME, value: {{ .Values.partner.name | quote }}}
+            - {name: PARTNER_ORG, value: {{ .Values.partner.org | quote }}}
+            - {name: PM_URL, value: {{ .Values.partner.pmUrl | quote }}}
+            - {name: PM_CLIENT_ID, value: {{ .Values.partner.pmClientId | quote }}}
+          resources:
+            {{- toYaml .Values.setup.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: script, mountPath: /scripts, readOnly: true}
+            - {name: generated, mountPath: /run/setup, readOnly: true}
+            - {name: control-admin, mountPath: /run/admin/control-db, readOnly: true}
+            - {name: registry-admin, mountPath: /run/admin/registry-db, readOnly: true}
+            - {name: keycloak-admin, mountPath: /run/admin/keycloak, readOnly: true}
+            - {name: pm-client, mountPath: /run/admin/pm, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: script
+          configMap: {name: {{ $name }}}
+        - name: generated
+          secret: {secretName: {{ $name }}, defaultMode: 0440}
+        - name: control-admin
+          secret:
+            secretName: {{ .Values.controlDb.adminSecret }}
+            defaultMode: 0440
+            items: [{key: {{ .Values.controlDb.adminSecretKey }}, path: password}]
+        - name: registry-admin
+          secret:
+            secretName: {{ .Values.registryDb.adminSecret }}
+            defaultMode: 0440
+            items: [{key: {{ .Values.registryDb.adminSecretKey }}, path: password}]
+        - name: keycloak-admin
+          secret:
+            secretName: {{ .Values.keycloak.adminSecret }}
+            defaultMode: 0440
+            items: [{key: {{ .Values.keycloak.adminSecretKey }}, path: password}]
+        - name: pm-client
+          secret:
+            secretName: {{ .Values.partner.pmSecret }}
+            defaultMode: 0440
+            items: [{key: {{ .Values.partner.pmSecretKey }}, path: client-secret}]
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 16Mi}
+{{- end }}

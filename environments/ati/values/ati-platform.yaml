@@ -177,7 +177,7 @@ objectStoreCredentialsRbac:
 ecr:
   enabled: true
   registry: 379220350808.dkr.ecr.ap-south-1.amazonaws.com
-  namespaces: [farmer, crop, live, da-registry, commons, a2c, grievance, identitygovernance, farmer-app, da-app]
+  namespaces: [farmer, crop, live, da-registry, commons, a2c, grievance, identitygovernance, farmer-app, da-app, farmer-services]
 
 # Service infra/garage-admin -> the Garage VMs' admin API, for the garage-ui release (values/garage-ui.yaml).
 garageAdmin:

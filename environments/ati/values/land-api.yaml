@@ -1,0 +1,37 @@
+# Land API (oan-land-api-integration) on ATI's oan-cluster: chart charts/land-api, release `oan-land-api-integration`,
+# namespace `farmer-services` (as on dev), installed by install/land-api.sh after values/domain.yaml (LAND-API.md).
+# Public address: https://nrlais-oan.<domain>/v1/lookups only (like https://nrlais.qa.oanstaging.com); the dashboard
+# stays internal (kubectl port-forward). No secret here: the chart generates and keeps its own, the NRLAIS key is
+# Secret farmer-services/land-api-nrlais (by hand), the admin passwords are copies made by install/land-api-secrets.sh.
+#
+# Most settings are the land-api chart's defaults (charts/land-api/values.yaml: databases, Keycloak client, partner,
+# route); only what is particular to this install is below.
+
+oan-land-api-integration:
+  # The last green develop build (Jenkins farmer-services/oan-land-api-integration #3, 2026-12-15, the source commit
+  # the chart in charts/land-api/charts/ comes from), pinned to its digest (the OCI index; amd64 inside).
+  image:
+    repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/eoan/land-api-integration/land-api-service
+    tag: "0.1.0-develop.3@sha256:584bd9d43bdd6483905780148c7c159b782610fcc4f23782a09fa6b19ebce8c0"
+
+  # The chart's own Redis (Celery broker + the NRLAIS request pacer; memory only, emptyDir), pinned: redis:7.4.12-alpine,
+  # the digest redis:7-alpine (the chart's default) pointed at on 2026-12-16.
+  redis:
+    image: "docker.io/library/redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+
+  # mapping.yaml (NRLAIS data points -> registry fields) is not a value here: install/land-api.sh passes
+  # values/land-api-mapping.yaml (the repository's mapping.yaml at the same commit) with --set-file.
+
+  # Not secret; the chart's defaults for everything else (request pacing, retries, schedules). The service's
+  # database, the registry login, the Keycloak client and the partner id are set by the land-api chart (its Secret).
+  env:
+    # NRLAIS public API, spec V1.2: https://<host>/pub-api/v1 (the version in the path; never the old
+    # narlis_integration.end_point_url). From ATI, with the key (Secret land-api-nrlais). Until both are set the pods
+    # run and every lookup fails with "Missing required env vars".
+    LAND_SVC_NRLAIS_BASE_URL: ""
+    # The farmer registry (namespace farmer) and the Commons services (namespace commons), in the cluster.
+    LAND_SVC_PARTNER_API_URL: http://farmer-registry-partner-api.farmer.svc.cluster.local
+    LAND_SVC_STAFF_API_URL: http://farmer-registry-staff-portal-api.farmer.svc.cluster.local
+    LAND_SVC_AWE_URL: http://commons-services-awe.commons.svc.cluster.local
+    # The approver stays off (it must never be on in two services at once; the registry's AWE approves NRLAIS changes).
+    LAND_SVC_APPROVER_ENABLED: "false"
