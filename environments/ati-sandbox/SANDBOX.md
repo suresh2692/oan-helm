@@ -112,9 +112,27 @@ hosts/pg/apply.sh sandbox-db check $A ati          # from environments/ati-sandb
     - Checks: db-check (Commons, router, farmer) through PgBouncer; 41 names answer through nginx with the certificate;
       real API routes 401; VM 25 % CPU, 62 % RAM.
 
+## Sandbox platform (2026-12-16)
+
+18. github.com/Centre-for-Open-Societal-Systems/sandbox-platform, chart oan-sandbox 1.0.0-staging.3 (oan-helm staging
+    channel, pin `oan-sandbox.chart`), release `oan-sandbox` in namespace **`sandbox-platform`**, address
+    https://sandbox-platform-oan.ati.gov.et (API under /oan). Not in prod; values are QA's (sandbox-platform
+    `helm/environments/staging/oan-sandbox.yaml`) with the sandbox's database (service-db, the chart's dbInit makes
+    `sandbox_db_oan` + role `sandbox`), the istio-system/oan route and ECR pull secrets: `values/oan-sandbox.yaml`,
+    `install/sandbox-platform.sh`. Namespace in ati-platform's ecr.namespaces (revision 5).
+    - **API deployed** (revision 1): `/oan/health` 200, database up; the chart made Secret oan-sandbox-secrets.
+    - **Web + route pending**: the web image has its API address inlined at build time (NEXT_PUBLIC_API_BASE_URL), so
+      QA's image would call sandbox.qa.oanstaging.com. A build of the same commit (22557dc) with the sandbox's address
+      goes to ECR as `oan-sandbox-web:1.0.0-staging.3-ati-sandbox` (Jenkinsfile build arguments). The Mac's QEMU amd64
+      emulation crashed in Next.js; waiting for Docker Desktop's Rosetta. Then: web.enabled + virtualService.enabled +
+      the digest in values/oan-sandbox.yaml, install/sandbox-platform.sh again. The chart allows the route only with
+      both api and web on.
+    - Long term: an ATI-sandbox target in sandbox-platform's Jenkinsfile would build this image on Jenkins' amd64
+      agents (their repo, their call); deployment stays a pull from here (Jenkins cannot reach ATI's network).
+
 ## Open
 
-- **ATI DNS records**: the 41 names in [DNS-NAMES.txt](DNS-NAMES.txt), all A -> 10.1.165.208 (sandbox-rancher-oan included;
+- **ATI DNS records**: the 42 names in [DNS-NAMES.txt](DNS-NAMES.txt), all A -> 10.1.165.208 (sandbox-rancher-oan included;
   only the old rancher-sandbox-oan exists). Inside the cluster they already resolve.
 - WireGuard (UDP 51820 forwarded by ATI) for team members outside ATI's network.
 - The rancher volume (container images) will need part of the VG's 30 GB free if more apps come.

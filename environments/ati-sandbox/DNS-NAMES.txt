@@ -37,6 +37,7 @@ sandbox-partner-farmer-oan.ati.gov.et
 sandbox-partner-livestock-oan.ati.gov.et
 sandbox-partner-management-oan.ati.gov.et
 sandbox-partner-management-partner-api-oan.ati.gov.et
+sandbox-platform-oan.ati.gov.et
 sandbox-rancher-oan.ati.gov.et
 sandbox-staff-crop-oan.ati.gov.et
 sandbox-staff-da-oan.ati.gov.et

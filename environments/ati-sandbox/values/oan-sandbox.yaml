@@ -1,0 +1,77 @@
+# SANDBOX: the OAN sandbox platform (github.com/Centre-for-Open-Societal-Systems/sandbox-platform, chart oan-sandbox,
+# pin ../oan-sandbox.chart) on the ATI sandbox: release `oan-sandbox`, namespace `sandbox-platform`, web address
+# https://sandbox-platform-oan.ati.gov.et (API under /oan). Prod (environments/ati) has no sandbox platform; these are
+# QA's values (sandbox-platform helm/environments/staging/oan-sandbox.yaml at 22557dc, the staging.3 source) with the
+# sandbox's differences:
+#   - address: global.hostname (QA: sandbox.qa.oanstaging.com);
+#   - database: service-db through ati-platform's db-proxy, as A2C (QA: frappe-common's PostgreSQL); the chart's
+#     dbInit makes role `sandbox` and database sandbox_db_oan as postgres, with the password in Secret
+#     oan-frappe-common-db of this namespace (install/frappe-db-secret.sh);
+#   - web image: QA's has QA's API address inlined at build time (NEXT_PUBLIC_API_BASE_URL), so the sandbox runs its
+#     own build of the same commit with https://sandbox-platform-oan.ati.gov.et/oan: tag 1.0.0-staging.3-ati-sandbox
+#     (built 2026-12-15 with the Jenkinsfile's build arguments, pushed to the same ECR repository). The API image is
+#     QA's, unchanged;
+#   - route: Istio VirtualService on istio-system/oan (QA: APISIX is its edge);
+#   - images from the private ECR: ecr-creds (ati-platform's ecr.namespaces + the default ServiceAccount).
+# As on QA, Keycloak and the APISIX sync are off: local sign-in, API-key partner auth (see QA's file for turning them on).
+global:
+  hostname: sandbox-platform-oan.ati.gov.et
+config:
+  appEnv: sandbox
+  debug: false
+  db:
+    host: service-db.db-proxy.svc.cluster.local
+    port: 5432
+    name: sandbox_db_oan
+    user: sandbox
+  gateway:
+    enabled: true
+    sync:
+      enabled: false
+      type: apisix
+      adminUrl: http://apisix-admin.api6-gateway.svc.cluster.local:9180
+    appSync:
+      enabled: false
+    partnerAuth: apikey
+    tokenHeader: X-Partner-Token
+    logIngest:
+      enabled: false
+    rateLimit:
+      enabled: false
+  keycloak:
+    enabled: false
+    realm: partner
+    participantAuth: local
+  partnerPortal:
+    clientId: ""
+  partnerManagement:
+    enabled: false
+secret:
+  name: oan-sandbox-secrets
+  create: true
+  operatorKeys: []
+dbInit:
+  enabled: true
+  adminUser: postgres
+  adminSecret: oan-frappe-common-db
+  adminSecretKey: password
+api:
+  enabled: true
+  image:
+    repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/eoan/sandbox-platform/oan-sandbox-api
+    tag: 1.0.0-staging.3
+    digest: sha256:c647b1cd2083bb6ed2a646b445eb06289ffc8451f711678cfcc2c6f092c11382
+  imagePullSecrets: [{name: ecr-creds}]
+# Web + route: OFF until the sandbox build of the web image is in ECR (2026-12-16: the Mac's amd64 build needs
+# Docker's Rosetta). Then: enabled true on both, digest of the pushed tag, and run install/sandbox-platform.sh again.
+# The chart allows the route only with both api and web on.
+web:
+  enabled: false
+  image:
+    repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/eoan/sandbox-platform/oan-sandbox-web
+    tag: 1.0.0-staging.3-ati-sandbox
+    digest: ""
+  imagePullSecrets: [{name: ecr-creds}]
+virtualService:
+  enabled: false
+  gateway: istio-system/oan
