@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "nidp.fullname" . }}-api
+  labels:
+    {{- include "nidp.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  # The API and the background workers that are switched on, in one process.
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels:
+      {{- include "nidp.selector" (dict "root" . "component" "api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "nidp.labels" . | nindent 8 }}
+        app.kubernetes.io/component: api
+      annotations:
+        {{- include "nidp.podAnnotations" . | nindent 8 }}
+    spec:
+      {{- include "nidp.scheduling" . | nindent 6 }}
+      containers:
+        - name: api
+          image: {{ include "nidp.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "nidp.fullname" . }}
+            - secretRef:
+                name: {{ .Values.existingSecret }}
+          env:
+            - name: COMMON_APP_HOST
+              value: "0.0.0.0"
+            - name: COMMON_APP_PORT
+              value: {{ .Values.api.port | quote }}
+            {{- if .Values.postgres.enabled }}
+            - name: FARMER_DEDUP_SERVICE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: POSTGRES_PASSWORD
+            {{- end }}
+            - name: FARMER_DEDUP_GEN2_SIGNING_KEY_FILE
+              value: {{ printf "%s/key.pem" .Values.gen2SigningKey.mountPath | quote }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.api.port }}
+          # /health answers without touching a database; startup runs the service database migration first.
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 40
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - name: gen2-signing-key
+              mountPath: {{ .Values.gen2SigningKey.mountPath | quote }}
+              readOnly: true
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+      volumes:
+        # Optional: the pod starts without the key; approved farmers then get no change requests.
+        - name: gen2-signing-key
+          secret:
+            secretName: {{ .Values.existingSecret }}
+            optional: true
+            items:
+              - key: {{ .Values.gen2SigningKey.secretKey }}
+                path: key.pem
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "nidp.fullname" . }}-api
+  labels:
+    {{- include "nidp.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  type: {{ .Values.api.service.type }}
+  selector:
+    {{- include "nidp.selector" (dict "root" . "component" "api") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.api.service.port }}
+      targetPort: http

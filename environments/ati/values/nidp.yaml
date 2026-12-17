@@ -1,0 +1,34 @@
+# NIDP integration (oan-nidp-integration, the farmer profile dedup service) on ATI's oan-cluster: chart charts/nidp,
+# release `oan-nidp-integration`, namespace `farmer-services` (as on dev and QA), installed by install/nidp.sh
+# (NIDP.md). No public route, as on dev and QA: in the cluster
+# http://oan-nidp-integration-api.farmer-services.svc.cluster.local:8001. No secret here: the chart generates and keeps
+# its own; the admin passwords are copies made by install/land-api-secrets.sh.
+#
+# Most settings are the nidp chart's defaults (charts/nidp/values.yaml: the database on service-db, the Gen 2
+# accounts, off); only what is particular to this install is below.
+
+oan-nidp-integration:
+  # The image QA runs: Jenkins farmer-services/oan-nidp-integration develop #1 (2026-12-16, source tree
+  # 1a1fc7e7, the develop/staging tree of 2026-12-16), which staging #1 deployed to QA (dev runs develop #2, a rebuild of
+  # the same tree). Pulled by digest (the chart puts the tag only in the label app.kubernetes.io/version); the
+  # repository's tags are immutable too (ci/ecr_repository.py).
+  image:
+    repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/eoan/nidp-integration/farmer-profile-dedup
+    tag: "0.1.0-develop.1"
+    digest: "sha256:8095b585927b1932224f75ecfa04e1fd2cefd1107a890e1b90652a9f3d1a1b4a"
+
+  # Not secret; the chart's defaults for everything else: every background job that writes stays off (Gen 1 dedup
+  # and approval, which need a Gen 1 Odoo database; the Gen 2 retries, FARMER_DEDUP_GEN2_BACKGROUND_ENABLED "false").
+  # To turn the Gen 2 retries on, once agreed: gen2.accounts: true (top level, below), NIDP's address in
+  # FARMER_DEDUP_NIDP_GET_DATA_BY_ID_URL (from ATI) and FARMER_DEDUP_GEN2_BACKGROUND_ENABLED: "true"; then
+  # install/nidp.sh. Never FARMER_DEDUP_MOCK_NIDP_ENABLED (the chart refuses it).
+  # The partner id, its key id and the registry login's address are written by the nidp chart (its Secret).
+  env:
+    # The farmer registry (namespace farmer) and Commons (namespace commons), in the cluster, as on dev and QA.
+    FARMER_DEDUP_GEN2_PARTNER_API_URL: http://farmer-registry-partner-api.farmer.svc.cluster.local
+    FARMER_DEDUP_GEN2_STAFF_API_URL: http://farmer-registry-staff-portal-api.farmer.svc.cluster.local
+    FARMER_DEDUP_GEN2_AWE_TOKEN_URL: http://commons-keycloak.commons.svc.cluster.local/realms/staff/protocol/openid-connect/token
+
+# The Gen 2 retries' registry login and partner (charts/nidp/values.yaml): off, as on QA.
+gen2:
+  accounts: false

@@ -34,6 +34,7 @@ ATI-specific differences kept here.
 | Farmer app backend (mobile BFF `oan_farmer_app_service`: `oan-farmer-app-service` 0.0.1-staging.6 + APISIX routes `oan-farmer-app-gateway` 0.0.1-develop.10, ns `farmer-app`) | **installed 2026-12-08** (API and desk answer through the ingress). Open: DNS for `farmer-app-service-oan` + `farmer-app-service-desk-oan`; farmer login needs a decision (the chart offers only eSignet, which is off on ATI); grievance calls answer 503 until `grievance-service-oan` has DNS; APISIX rate limits see a node's address, not the client's (FARMER-APP.md, Notes) | [FARMER-APP.md](FARMER-APP.md) |
 | DA services + DA app UI (`oan-da-services` / `oan-da-services-gateway` 0.0.11-staging.19, `oan-da-app-ui` 0.0.1-staging.11, ns `da-app`; not the DA registry) | **configured 2026-12-07**: `install/da-app.sh` after ati-platform (ECR + routes); DNS for `da-app-oan`, `da-services-oan`, `da-services-desk-oan` | [DA-APP.md](DA-APP.md) |
 | Land API (NRLAIS land lookups, `oan-land-api-integration` 0.1.0-develop.3, ns `farmer-services`, like dev/QA) at `nrlais-oan.ati.gov.et/v1/lookups` only: own chart and release (`land-api` chart, release `oan-land-api-integration`), database on service-db, setup Job for the logins, Keycloak client and partner | **installed 2026-12-16** (release revision 2, `land-api` 0.1.2; ati-platform revision 18 adds `farmer-services` to the ECR refresh): setup Job done (service-db database, registry login, Keycloak client, partner), pods running. Open: the NRLAIS address and key (lookups fail until then), DNS for `nrlais-oan` | [LAND-API.md](LAND-API.md) |
+| NIDP integration (Fayda checks, `oan-nidp-integration` 0.1.0-develop.1, ns `farmer-services`, like dev/QA; no public route): own chart and release (`nidp` chart, release `oan-nidp-integration`), database on service-db, setup Job; Gen 2 retries off | **prepared 2026-12-17**: `install/nidp.sh` (server-side dry run passed, 4 objects in `farmer-services`). Retries need NIDP's address from ATI and `gen2.accounts` | [NIDP.md](NIDP.md) |
 | Pula integration (`oan-pula-integration` 0.1.0, chart copied from the pula repo's staging branch, ns `farmer-services`) | **prepared**: `install/pula.sh` after ati-platform (ECR for `farmer-services`) and `install/pula-secrets.sh`; registry accounts (Keycloak `pula-writer`, partner `pula-partner`, `pula_reader`) after | [PULA.md](PULA.md) |
 
 **`ati-platform`** (release in `infra`, `install/ati-platform.sh`) holds everything the environment adds to the cluster
@@ -48,6 +49,8 @@ The Garage UI is a separate release, **`garage-ui`** (`install/garage-ui.sh`, af
 [GARAGE-UI.md](GARAGE-UI.md)); ati-platform gives it the Service `infra/garage-admin` in front of the Garage VMs.
 The land API is one too, **`oan-land-api-integration`** in `farmer-services` (chart `land-api`, `install/land-api.sh`;
 [LAND-API.md](LAND-API.md)): the service's own chart unchanged inside, plus its Secret, setup Job and route.
+So is the NIDP integration, **`oan-nidp-integration`** in `farmer-services` (chart `nidp`, `install/nidp.sh`;
+[NIDP.md](NIDP.md)): the service's oan-helm chart unchanged inside, plus its Secret and setup Job.
 
 ## Address map (10.1.165.0/24)
 

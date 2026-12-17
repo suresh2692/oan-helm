@@ -1,0 +1,146 @@
+{{- /* The setup Job (values setup; script files/nidp-setup.py), a pre-install and pre-upgrade hook in the release
+     namespace, in the service's own image: the database and login on service-db; with gen2.accounts, also the registry
+     login and partner <gen2.partner.id> with the signing key. Idempotent. Being a pre-hook, it runs before the pod
+     starts (or rolls); if it fails nothing else is applied. Its Secret holds the same generated values as the
+     service's Secret (same render) and is deleted once the Job succeeds. */ -}}
+{{- if .Values.setup.enabled }}
+{{- include "atiNidp.validate" . }}
+{{- include "atiNidp.gen" . }}
+{{- $g := index .Values "_nidp" }}
+{{- $s := include "atiNidp.settings" . | fromYaml }}
+{{- $sub := index .Values "oan-nidp-integration" }}
+{{- $r := .Values.gen2.registryDb }}
+{{- $p := .Values.gen2.partner }}
+{{- $name := printf "%s-setup" .Values.secretName }}
+{{- $hook := dict "helm.sh/hook" "pre-install,pre-upgrade" }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "atiNidp.labels" . | nindent 4 }}
+  annotations:
+    {{- toYaml (merge (dict "helm.sh/hook-weight" "-5" "helm.sh/hook-delete-policy" "before-hook-creation,hook-succeeded") $hook) | nindent 4 }}
+type: Opaque
+data:
+  service-db-password: {{ index $g "FARMER_DEDUP_SERVICE_DB_PASSWORD" | b64enc }}
+  registry-db-password: {{ index $g "FARMER_DEDUP_GEN2_DB_PASSWORD" | b64enc }}
+  partner-key.pem: {{ index $g "FARMER_DEDUP_GEN2_SIGNING_KEY_PEM" | b64enc }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "atiNidp.labels" . | nindent 4 }}
+  annotations:
+    {{- toYaml (merge (dict "helm.sh/hook-weight" "-5" "helm.sh/hook-delete-policy" "before-hook-creation") $hook) | nindent 4 }}
+data:
+  nidp-setup.py: |
+    {{- .Files.Get "files/nidp-setup.py" | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "atiNidp.labels" . | nindent 4 }}
+  annotations:
+    {{- /* the previous run's Job (and its log) stays until the next install or upgrade */}}
+    {{- toYaml (merge (dict "helm.sh/hook-weight" "0" "helm.sh/hook-delete-policy" "before-hook-creation") $hook) | nindent 4 }}
+    field.cattle.io/description: "NIDP integration setup (nidp chart): database {{ .Values.serviceDb.database }} on service-db{{ if .Values.gen2.accounts }}, registry login {{ $r.user }}, partner {{ $p.id }}{{ end }}. Runs before every install/upgrade."
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        {{- include "atiNidp.labels" . | nindent 8 }}
+        app.kubernetes.io/component: setup
+      annotations:
+        sidecar.istio.io/inject: "false"
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with $sub.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000                # the image's user (appuser) is named, not numbered; any non-root user can run the script
+        runAsGroup: 1000
+        fsGroup: 1000                  # the mounted Secret files (mode 0440) belong to this group, so the user can read them
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: setup
+          image: {{ include "nidp.image" (dict "Values" $sub) | quote }}
+          imagePullPolicy: IfNotPresent
+          command: [python3, -I, /scripts/nidp-setup.py]
+          env:
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+            - {name: SERVICE_DB_HOST, value: {{ .Values.serviceDb.host | quote }}}
+            - {name: SERVICE_DB_PORT, value: {{ .Values.serviceDb.port | quote }}}
+            - {name: SERVICE_DB_NAME, value: {{ .Values.serviceDb.database | quote }}}
+            - {name: SERVICE_DB_USER, value: {{ .Values.serviceDb.user | quote }}}
+            - {name: SERVICE_DB_ADMIN_USER, value: {{ .Values.serviceDb.adminUser | quote }}}
+            - {name: GEN2_ACCOUNTS, value: {{ ternary "true" "false" (.Values.gen2.accounts | default false) | quote }}}
+            {{- if .Values.gen2.accounts }}
+            - {name: REGISTRY_DB_HOST, value: {{ $r.host | quote }}}
+            - {name: REGISTRY_DB_PORT, value: {{ $r.port | quote }}}
+            - {name: REGISTRY_DB_NAME, value: {{ $r.database | quote }}}
+            - {name: REGISTRY_DB_USER, value: {{ $r.user | quote }}}
+            - {name: REGISTRY_DB_ADMIN_USER, value: {{ $r.adminUser | quote }}}
+            - {name: PARTNER_ID, value: {{ $p.id | quote }}}
+            - {name: PARTNER_KID, value: {{ index $s "FARMER_DEDUP_GEN2_SIGNING_KEY_ID" | quote }}}
+            - {name: PARTNER_NAME, value: {{ $p.name | quote }}}
+            - {name: PARTNER_ORG, value: {{ $p.org | quote }}}
+            - {name: KEYCLOAK_URL, value: {{ $p.keycloakUrl | quote }}}
+            - {name: KEYCLOAK_REALM, value: {{ $p.realm | quote }}}
+            - {name: PM_URL, value: {{ $p.pmUrl | quote }}}
+            - {name: PM_CLIENT_ID, value: {{ $p.pmClientId | quote }}}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.setup.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: script, mountPath: /scripts, readOnly: true}
+            - {name: generated, mountPath: /run/setup, readOnly: true}
+            - {name: service-db-admin, mountPath: /run/admin/service-db, readOnly: true}
+            {{- if .Values.gen2.accounts }}
+            - {name: registry-db-admin, mountPath: /run/admin/registry-db, readOnly: true}
+            - {name: pm-client, mountPath: /run/admin/pm, readOnly: true}
+            {{- end }}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: script
+          configMap: {name: {{ $name }}}
+        - name: generated
+          secret: {secretName: {{ $name }}, defaultMode: 0440}
+        - name: service-db-admin
+          secret:
+            secretName: {{ .Values.serviceDb.adminSecret }}
+            defaultMode: 0440
+            items: [{key: {{ .Values.serviceDb.adminSecretKey }}, path: password}]
+        {{- if .Values.gen2.accounts }}
+        - name: registry-db-admin
+          secret:
+            secretName: {{ $r.adminSecret }}
+            defaultMode: 0440
+            items: [{key: {{ $r.adminSecretKey }}, path: password}]
+        - name: pm-client
+          secret:
+            secretName: {{ $p.pmSecret }}
+            defaultMode: 0440
+            items: [{key: {{ $p.pmSecretKey }}, path: client-secret}]
+        {{- end }}
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 16Mi}
+{{- end }}

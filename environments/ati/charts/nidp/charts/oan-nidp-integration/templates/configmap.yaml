@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "nidp.fullname" . }}
+  labels:
+    {{- include "nidp.labels" . | nindent 4 }}
+data:
+  {{- if .Values.postgres.enabled }}
+  # The service's own database. Its name must be set: when it is empty the service falls back to the main
+  # (registry) database connection.
+  FARMER_DEDUP_SERVICE_DB_DRIVER: postgresql+asyncpg
+  FARMER_DEDUP_SERVICE_DB_HOSTNAME: {{ printf "%s-postgres" (include "nidp.fullname" .) | quote }}
+  FARMER_DEDUP_SERVICE_DB_PORT: "5432"
+  FARMER_DEDUP_SERVICE_DB_NAME: {{ .Values.postgres.database | quote }}
+  FARMER_DEDUP_SERVICE_DB_USERNAME: {{ .Values.postgres.user | quote }}
+  # One replica, so the startup migration of the service's own tables is safe.
+  FARMER_DEDUP_SERVICE_DB_AUTO_MIGRATE: "true"
+  {{- end }}
+  {{- range $key, $value := .Values.env }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}

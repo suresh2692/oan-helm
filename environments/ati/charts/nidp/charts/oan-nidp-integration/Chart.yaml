@@ -1,0 +1,27 @@
+apiVersion: v2
+name: oan-nidp-integration
+description: OAN NIDP integration for OpenAgriNet (OAN), developed in the OAN oan-nidp-integration repository; the
+  farmer profile dedup service, which checks farmers' national IDs with NIDP (Fayda) and retries the Gen 2 Farmer
+  Registry's unverified farmers, with its own PostgreSQL. Every registry write is off by default.
+type: application
+version: 0.1.0-dev.1
+appVersion: 0.1.0-develop
+keywords:
+- oan
+- openagrinet
+- nidp
+- fayda
+- farmer-registry
+home: https://github.com/Centre-for-Open-Societal-Systems/oan-nidp-integration
+sources:
+- https://github.com/Centre-for-Open-Societal-Systems/oan-nidp-integration
+- https://github.com/Centre-for-Open-Societal-Systems/oan-helm
+annotations:
+  catalog.cattle.io/display-name: OAN NIDP Integration
+  oan.org/owner: OpenAgriNet (OAN)
+  oan.org/application-source: https://github.com/Centre-for-Open-Societal-Systems/oan-nidp-integration
+  oan.org/chart-source: https://github.com/Centre-for-Open-Societal-Systems/oan-helm/tree/main/charts/oan-nidp-integration
+  org.opencontainers.image.source: https://github.com/Centre-for-Open-Societal-Systems/oan-nidp-integration
+maintainers:
+- name: OpenAgriNet (OAN)
+  url: https://github.com/Centre-for-Open-Societal-Systems/oan-helm

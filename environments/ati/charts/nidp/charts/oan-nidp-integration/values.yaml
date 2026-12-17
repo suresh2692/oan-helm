@@ -1,0 +1,84 @@
+# OAN NIDP integration: the farmer profile dedup service of oan-nidp-integration. It checks farmers' national IDs
+# with NIDP (Fayda) and retries the Gen 2 Farmer Registry's farmers the registry could not verify.
+# Source: https://github.com/Centre-for-Open-Societal-Systems/oan-nidp-integration
+# Its Jenkinsfile publishes the image and deploys this chart (release oan-nidp-integration, namespace farmer-services).
+
+# Labels and selectors use this name (default oan-nidp-integration). Do not change it on an existing release.
+nameOverride: ""
+
+# Published by the oan-nidp-integration Jenkinsfile as <version>-develop.<build>; its deploy passes the build it
+# just published (tag and digest), so this default only names the repository.
+image:
+  repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/eoan/nidp-integration/farmer-profile-dedup
+  tag: 0.1.0-develop.1
+  digest: ""
+  pullPolicy: IfNotPresent
+# ECR pull secret, created and refreshed by the release (a pre-install/pre-upgrade hook Job, then a CronJob) from
+# the node's IAM role, as oan-nrlais-integration's and farmer-registry's charts do. ECR tokens last 12 hours.
+ecrPullSecret:
+  enabled: true
+  name: oan-nidp-integration-ecr
+  registry: ""            # default: the host part of image.repository
+  schedule: "0 */6 * * *"
+  awsCliImage: amazon/aws-cli:2.36.43
+  kubectlImage: alpine/k8s:1.31.1
+# Further pull secrets for every pod, as [{name: ...}].
+imagePullSecrets: []
+
+# The Secret with the credentials (README.md). Every key becomes an environment variable.
+#   POSTGRES_PASSWORD                     the bundled database; also given as FARMER_DEDUP_SERVICE_DB_PASSWORD
+#   FARMER_DEDUP_GEN2_DB_DATASOURCE       registry database login (UPDATE on g2p_intake_form_farmers); only read
+#                                         when FARMER_DEDUP_GEN2_BACKGROUND_ENABLED is on
+#   FARMER_DEDUP_GEN2_SIGNING_KEY_PEM     RS256 private key of the partner; mounted as a file (gen2SigningKey)
+#   FARMER_DEDUP_GEN2_AWE_CLIENT_SECRET   only with FARMER_DEDUP_GEN2_AUTO_APPROVE
+existingSecret: oan-nidp-integration
+
+# The partner signing key: the Secret key above, mounted read-only as <mountPath>/key.pem and given to the service as
+# FARMER_DEDUP_GEN2_SIGNING_KEY_FILE. Optional: without it the pods start, and approved farmers get no change requests.
+gen2SigningKey:
+  secretKey: FARMER_DEDUP_GEN2_SIGNING_KEY_PEM
+  mountPath: /secrets/gen2
+
+# Settings that are not secret. The service database points at the bundled PostgreSQL unless set here. Every
+# background job that writes is off: the Gen 1 dedup and approval workers (they need a Gen 1 Odoo database, which
+# is not configured) and the Gen 2 retries (FARMER_DEDUP_GEN2_BACKGROUND_ENABLED). Turn the Gen 2 retries on per
+# environment only once the registry accounts exist and it is agreed.
+env:
+  COMMON_WORKER_TYPE: local
+  FARMER_DEDUP_LOG_LEVEL: INFO
+  FARMER_DEDUP_BACKGROUND_ENABLED: "false"
+  FARMER_DEDUP_DRY_RUN: "true"
+  FARMER_DEDUP_APPROVAL_BACKGROUND_ENABLED: "false"
+  FARMER_DEDUP_APPROVAL_DRY_RUN: "true"
+  FARMER_DEDUP_GEN2_BACKGROUND_ENABLED: "false"
+  FARMER_DEDUP_GEN2_AUTO_APPROVE: "false"
+
+# Given to every pod of the service.
+podAnnotations:
+  sidecar.istio.io/inject: "false"
+
+# The service: HTTP API and, in the same process, the background workers that are switched on. One replica: the
+# workers take a PostgreSQL advisory lock, so more would only wait.
+api:
+  replicas: 1
+  port: 8001
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {memory: 1Gi}
+  service:
+    type: ClusterIP
+    port: 8001
+
+# The service's own database: run logs and the Gen 2 retry attempts. Never the registry's.
+postgres:
+  enabled: true
+  image: postgres:16-alpine
+  database: farmer_dedup_service
+  user: farmer_dedup
+  storage: 5Gi
+  storageClass: ""        # the cluster default
+  resources: {}
+
+nodeSelector: {}
+affinity: {}
+tolerations: []

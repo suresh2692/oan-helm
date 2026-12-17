@@ -1,0 +1,25 @@
+apiVersion: v2
+name: nidp
+description: >-
+  NIDP (Fayda) checks for the ATI farmer registry (oan-nidp-integration, the farmer profile dedup service): the
+  service's oan-helm chart, unchanged, in charts/oan-nidp-integration (oan-helm main, charts/oan-nidp-integration,
+  0.1.0-dev.1), plus what ATI needs around it: its Secret (generated on the first install and kept) and a setup Job
+  (its database and login on service-db instead of the chart's bundled PostgreSQL; when gen2.accounts is on, the
+  registry login and partner nidp-dedup-partner the Gen 2 retries need). No public route, as on dev and QA. Values in
+  environments/ati/values/nidp.yaml (NIDP.md).
+type: application
+version: 0.1.0
+appVersion: "0.1.0-develop.1"
+# The service's chart, vendored in charts/oan-nidp-integration (no repository: nothing is fetched, there is no lock
+# file). Its values are under the key oan-nidp-integration.
+dependencies:
+  - name: oan-nidp-integration
+    version: 0.1.0-dev.1
+annotations:
+  oan.org/environment: ati
+  oan.org/upstream-chart: https://github.com/Centre-for-Open-Societal-Systems/oan-helm/tree/d8d2258e794ac470fa3209976cac97d11db39371/charts/oan-nidp-integration
+  # Rancher (Apps → Charts, repository ati-helm): display name and the release name/namespace it offers.
+  catalog.cattle.io/display-name: NIDP integration (Fayda checks)
+  catalog.cattle.io/release-name: oan-nidp-integration
+  catalog.cattle.io/namespace: farmer-services
+  catalog.cattle.io/kube-version: ">=1.30.0-0"

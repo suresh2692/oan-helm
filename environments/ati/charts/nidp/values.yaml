@@ -1,0 +1,76 @@
+# nidp chart defaults (NIDP.md). The environment's values: environments/ati/values/nidp.yaml. The service's own
+# settings are under oan-nidp-integration (its chart's values.yaml).
+
+# The service's Secret: the subchart's existingSecret, every key an environment variable of the pod. Made by this
+# chart. The database passwords and the partner signing key are generated on the first install and then read back
+# (never regenerated); the connection settings below are written into it too, so the service and the setup Job always
+# use the same ones. Must equal oan-nidp-integration.existingSecret.
+secretName: oan-nidp-integration
+
+# The service's own database (run logs, Gen 2 retry attempts; never the registry's): on service-db
+# (oan-service-db-01) through db-proxy/service-db (HAProxy -> PgBouncer), not the chart's bundled PostgreSQL (ATI's new
+# block disks do not attach: ATI-HARVESTER-HOTPLUG). The setup Job makes the login and the database as service-db's
+# admin.
+serviceDb:
+  host: service-db.db-proxy.svc.cluster.local
+  port: 5432
+  database: farmer_dedup_service
+  user: farmer_dedup
+  adminUser: postgres
+  adminSecret: oan-frappe-common-db    # service-db's postgres password: install/land-api-secrets.sh
+  adminSecretKey: password
+
+# The Gen 2 retries (the service re-checks the registry's farmers NIDP could not verify on arrival and writes what
+# NIDP answers). accounts false = as on QA: nothing made on the registry side. true = the setup Job makes the two
+# accounts below and the Secret gets FARMER_DEDUP_GEN2_DB_DATASOURCE; needed before
+# oan-nidp-integration.env.FARMER_DEDUP_GEN2_BACKGROUND_ENABLED is turned on (the chart refuses it otherwise).
+gen2:
+  accounts: false
+  # The registry database: login <user> with SELECT on g2p_intake_form_submissions, g2p_intake_form_farmers and
+  # g2p_register_farmers, UPDATE on the Fayda columns of g2p_intake_form_farmers (pending intakes are written there
+  # directly) and on g2p_intake_form_submissions.last_updated_at only (the service locks the submission row FOR
+  # UPDATE). The primary, as the service writes. Made as the registry server's admin.
+  registryDb:
+    host: registry-db.db-proxy.svc.cluster.local
+    port: 5432
+    database: farmer_registry
+    user: oan_nidp_dedup
+    adminUser: postgres
+    adminSecret: registry-db-admin     # copy of db-proxy/registry-db-admin: install/land-api-secrets.sh
+    adminSecretKey: postgres-password
+  # Partner Management: the partner <id> with the signing key's public half, approved (approved farmers get their
+  # Fayda data as change requests through the registry's Partner API, signed with the private key). The registry's
+  # data model NIDP_FAYDA_UPDATE accepts them only from nidp-dedup-partner. Key id = <kidPrefix>-<first 12 hex of the
+  # key's SHA-256>, so a new key gets a new id and the old one is revoked. The setup Job uses the staff-portal service
+  # account, as the registry's Partner API does.
+  partner:
+    id: nidp-dedup-partner
+    name: NIDP dedup service
+    org: NIDP
+    kidPrefix: nidp-ati
+    keycloakUrl: http://commons-keycloak.commons.svc.cluster.local
+    realm: staff
+    pmUrl: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
+    pmClientId: commons-services-staff-portal
+    pmSecret: commons-services-staff-portal   # copy of commons/commons-services-staff-portal: install/land-api-secrets.sh
+    pmSecretKey: client_secret
+
+# The setup Job (pre-install and pre-upgrade hook, in the release namespace, in the service's image): everything
+# above, idempotent. The pod starts (or rolls) only after it succeeded.
+setup:
+  enabled: true
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+# The service's chart. ATI: the image from ECR through the namespace's ecr-creds Secret (ati-platform, values ecr),
+# not the chart's own IAM-role pull secret (ATI's nodes have no AWS role); the database on service-db, not the bundled
+# PostgreSQL.
+oan-nidp-integration:
+  existingSecret: oan-nidp-integration
+  ecrPullSecret:
+    enabled: false
+  imagePullSecrets:
+    - name: ecr-creds
+  postgres:
+    enabled: false
