@@ -10,8 +10,12 @@ On ATI it runs like dev and QA:
 - **no public route**. Inside the cluster it is `http://oan-nidp-integration-api.farmer-services.svc.cluster.local:8001`;
 - every job that writes is **off**, as on QA.
 
-Status: **prepared 2026-12-17**. A server-side dry run passed the chart's cluster checks and adds four objects in
-`farmer-services` only. Not installed yet.
+Status: **installed 2026-12-17**, release revision 1 (`nidp` 0.1.0).
+- The setup Job made login `farmer_dedup` and database `farmer_dedup_service` on service-db.
+- The pod started first time with no restarts; the service's migration ran in 0.14 s.
+- `/health`, `/docs` and both `/status` pages answer.
+- All three workers report "disabled".
+- The signing key file is mounted (key id `nidp-ati-d0c27c0cc786`; not registered, because `gen2.accounts` is off).
 
 ## What is installed
 
