@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pula.fullname" . }}-beat
+  labels:
+    {{- include "pula.labels" . | nindent 4 }}
+    app.kubernetes.io/component: beat
+spec:
+  # Exactly one, and the old one gone before the new one starts: two would schedule every task twice.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "pula.selector" (dict "root" . "component" "beat") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pula.labels" . | nindent 8 }}
+        app.kubernetes.io/component: beat
+      annotations:
+        {{- include "pula.podAnnotations" . | nindent 8 }}
+    spec:
+      {{- include "pula.scheduling" . | nindent 6 }}
+      containers:
+        - name: beat
+          image: {{ include "pula.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["celery", "-A", "mavuno_import_api.celery_app:celery_app", "beat",
+                    "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+          {{- include "pula.envFrom" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.beat.resources | nindent 12 }}

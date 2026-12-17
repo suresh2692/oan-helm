@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pula.fullname" . }}
+  labels:
+    {{- include "pula.labels" . | nindent 4 }}
+data:
+  {{- if .Values.redis.enabled }}
+  CELERY_BROKER_URL: {{ printf "redis://%s-redis:6379/0" (include "pula.fullname" .) | quote }}
+  CELERY_RESULT_BACKEND: {{ printf "redis://%s-redis:6379/1" (include "pula.fullname" .) | quote }}
+  {{- end }}
+  {{- range $key, $value := .Values.env }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}

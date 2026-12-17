@@ -1,0 +1,39 @@
+# Pula (Mavuno) integration on ATI oan-cluster (UAT): release oan-pula-integration, namespace farmer-services, next to
+# the farmer registry (namespace farmer, release farmer-registry) and Commons (namespace commons). PULA.md.
+# Chart: charts/oan-pula-integration, copied from oan-pula-integration helm/oan-pula-integration at the staging branch
+# (2b88c26). install/pula.sh passes this file; the image tag is given at install time (IMAGE_TAG), never a floating tag.
+# Credentials are in the Secret farmer-services/oan-pula-integration (install/pula-secrets.sh), never here.
+
+image:
+  repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/eoan/pula-integration/mavuno-import-api
+
+# ATI nodes have no AWS identity, so the chart's own ECR refresher (node IAM role) is off. ati-platform's CronJob
+# ecr-creds-refresh writes ecr-creds into farmer-services (values/ati-platform.yaml, ecr.namespaces; ECR-PULL.md).
+ecrPullSecret:
+  enabled: false
+imagePullSecrets:
+  - name: ecr-creds
+
+env:
+  # In-cluster names of the farmer registry and Commons, as rendered for ATI.
+  MAVUNO_GEN2_PARTNER_API_URL: http://farmer-registry-partner-api.farmer.svc.cluster.local
+  MAVUNO_GEN2_STAFF_API_URL: http://farmer-registry-staff-portal-api.farmer.svc.cluster.local
+  MAVUNO_GEN2_MASTER_DATA_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+  MAVUNO_GEN2_AWE_URL: http://commons-services-awe.commons.svc.cluster.local
+  # The issuer the ATI farmer registry trusts (its rendered keycloak token URL), realm staff.
+  MAVUNO_GEN2_TOKEN_URL: https://keycloak-oan.ati.gov.et/realms/staff/protocol/openid-connect/token
+  MAVUNO_GEN2_APPROVER_TOKEN_URL: https://keycloak-oan.ati.gov.et/realms/staff/protocol/openid-connect/token
+  MAVUNO_GEN2_CLIENT_ID: pula-writer
+  MAVUNO_GEN2_SENDER_ID: pula-partner
+  MAVUNO_GEN2_SIGNING_KID: pula-uat-1
+  MAVUNO_IMPORT_ALLOW_UPDATES: "true"
+  # The approver stays off until it is agreed; it must never be on in two services at once.
+  MAVUNO_GEN2_APPROVER_ENABLED: "false"
+
+api:
+  ingress:
+    enabled: false        # internal only until Pula's access is agreed
+
+postgres:
+  storage: 5Gi
+  storageClass: harvester

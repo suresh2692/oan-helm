@@ -1,5 +1,5 @@
 #!/bin/sh
-# Publish a chart of charts/ (ati-platform, garage-ui) into environments/ati/repository/, the Helm repository Rancher reads (RANCHER.md):
+# Publish a chart of charts/ (ati-platform, garage-ui, oan-pula-integration) into environments/ati/repository/, the Helm repository Rancher reads (RANCHER.md):
 #   https://raw.githubusercontent.com/suresh2692/oan-helm/ati-onprem/environments/ati/repository
 #
 #   environments/ati/install/publish-chart.sh [chart]           # package the current version (if new), rebuild index.yaml

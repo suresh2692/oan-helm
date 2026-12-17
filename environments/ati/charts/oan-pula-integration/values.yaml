@@ -1,0 +1,72 @@
+image:
+  repository: ""          # set by the pipeline: <account>.dkr.ecr.ap-south-1.amazonaws.com/eoan/pula-integration/mavuno-import-api
+  tag: ""                 # set by the pipeline
+  pullPolicy: IfNotPresent
+# ECR pull secret, created and refreshed by the release (a pre-install/pre-upgrade hook Job, then a
+# CronJob) from the node's IAM role, as farmer-registry's charts do: the image is in private ECR and
+# the dev nodes have no kubelet ECR credential provider. ECR tokens last 12 hours.
+ecrPullSecret:
+  enabled: true
+  name: oan-pula-integration-ecr
+  registry: ""            # default: the host part of image.repository
+  schedule: "0 */6 * * *"
+  awsCliImage: amazon/aws-cli:2.36.43
+  kubectlImage: alpine/k8s:1.31.1
+# Further pull secrets for every pod, as [{name: ...}].
+imagePullSecrets: []
+
+# The Secret with the credentials, made by an administrator (docs/DEPLOYMENT.md). Keys:
+#   POSTGRES_PASSWORD, DATABASE_URL, MAVUNO_API_KEY, MAVUNO_GEN2_CLIENT_SECRET,
+#   MAVUNO_GEN2_SIGNING_PRIVATE_KEY_PEM, MAVUNO_GEN2_REGISTRY_DATABASE_URL
+#   and, optionally, MAVUNO_GEN2_ADMIN_API_KEY, MAVUNO_GEN2_APPROVER_CLIENT_SECRET.
+existingSecret: oan-pula-integration
+
+# Settings that are not secret, given to the API, the worker and beat.
+# CELERY_BROKER_URL and CELERY_RESULT_BACKEND point at the bundled Redis unless set here.
+env:
+  MAVUNO_API_PORT: "8010"
+  MAVUNO_IMPORT_ALLOW_UPDATES: "true"
+  MAVUNO_GEN2_SENDER_ID: pula-partner
+  MAVUNO_GEN2_CLIENT_ID: pula-writer
+  MAVUNO_GEN2_APPROVER_ENABLED: "false"
+
+api:
+  replicas: 1
+  port: 8010
+  resources: {}
+  service:
+    type: ClusterIP
+    port: 8010
+  ingress:
+    enabled: false
+    className: ""
+    host: ""
+    annotations: {}
+    tls: []
+
+worker:
+  replicas: 1
+  concurrency: 2
+  resources: {}
+
+# Exactly one: two beats would schedule every task twice.
+beat:
+  resources: {}
+
+redis:
+  enabled: true
+  image: redis:7-alpine
+  resources: {}
+
+postgres:
+  enabled: true
+  image: postgres:16-alpine
+  database: mavuno_import
+  user: mavuno
+  storage: 5Gi
+  storageClass: ""        # the cluster default
+  resources: {}
+
+nodeSelector: {}
+affinity: {}
+tolerations: []
