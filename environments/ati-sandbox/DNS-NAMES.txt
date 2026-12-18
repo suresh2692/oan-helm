@@ -30,6 +30,7 @@ sandbox-keycloak-oan.ati.gov.et
 sandbox-livestock-registry-oan.ati.gov.et
 sandbox-master-data-oan.ati.gov.et
 sandbox-master-data-ui-oan.ati.gov.et
+sandbox-oan.ati.gov.et
 sandbox-odk-central-oan.ati.gov.et
 sandbox-partner-crop-oan.ati.gov.et
 sandbox-partner-da-oan.ati.gov.et
@@ -37,7 +38,6 @@ sandbox-partner-farmer-oan.ati.gov.et
 sandbox-partner-livestock-oan.ati.gov.et
 sandbox-partner-management-oan.ati.gov.et
 sandbox-partner-management-partner-api-oan.ati.gov.et
-sandbox-platform-oan.ati.gov.et
 sandbox-rancher-oan.ati.gov.et
 sandbox-staff-crop-oan.ati.gov.et
 sandbox-staff-da-oan.ati.gov.et

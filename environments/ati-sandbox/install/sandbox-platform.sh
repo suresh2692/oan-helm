@@ -30,9 +30,19 @@ missing=""
 for s in oan-frappe-common-db ecr-creds; do
   $KUBECTL -n $ns get secret "$s" >/dev/null 2>&1 || missing="$missing $s"
 done
+grep -q "digest: WEB_DIGEST$" "$values" && die "$values: set web.image.digest (the pushed sandbox build of the web image)"
 [ -z "$missing" ] || die "missing Secrets in $ns:$missing (oan-frappe-common-db: install/frappe-db-secret.sh; ecr-creds: $ns in ati-platform's ecr.namespaces)"
 $KUBECTL -n db-proxy get service service-db >/dev/null 2>&1 || die "Service db-proxy/service-db is missing (ati-platform)"
-echo "   Secrets present; db-proxy/service-db present"
+# Keys only an operator has (secret.operatorKeys in the values, as QA's deploy-cluster.sh checks them), once the chart's
+# Secret exists (it is made on the first install).
+keys=$(sed -n 's/^  operatorKeys: \[\(.*\)\]/\1/p' "$values" | tr -d ' ' | tr ',' ' ')
+if [ -n "$keys" ] && $KUBECTL -n $ns get secret oan-sandbox-secrets >/dev/null 2>&1; then
+  for k in $keys; do   # one space-free jsonpath per key: KUBECTL may be a command over ssh, which re-splits arguments
+    [ -n "$($KUBECTL -n $ns get secret oan-sandbox-secrets -o jsonpath={.data.$k})" ] \
+      || die "Secret $ns/oan-sandbox-secrets lacks $k (values/oan-sandbox.yaml says how to add it)"
+  done
+fi
+echo "   Secrets present; db-proxy/service-db present${keys:+; operator keys: $keys}"
 
 if [ -n "${REMOTE:-}" ]; then
   target="/tmp/$chart-$version.tgz" domain=/tmp/ati-domain.yaml

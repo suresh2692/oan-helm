@@ -1,21 +1,24 @@
 # SANDBOX: the OAN sandbox platform (github.com/Centre-for-Open-Societal-Systems/sandbox-platform, chart oan-sandbox,
 # pin ../oan-sandbox.chart) on the ATI sandbox: release `oan-sandbox`, namespace `sandbox-platform`, web address
-# https://sandbox-platform-oan.ati.gov.et (API under /oan). Prod (environments/ati) has no sandbox platform; these are
-# QA's values (sandbox-platform helm/environments/staging/oan-sandbox.yaml at 22557dc, the staging.3 source) with the
+# https://sandbox-oan.ati.gov.et (API under /oan; the user's name for it, 2026-12-18). Prod (environments/ati) has no sandbox platform; these are
+# QA's values (sandbox-platform helm/environments/staging/oan-sandbox.yaml at 9d5a29b, the staging.7 source, what
+# https://sandbox.qa.oanstaging.com runs) with the
 # sandbox's differences:
 #   - address: global.hostname (QA: sandbox.qa.oanstaging.com);
 #   - database: service-db through ati-platform's db-proxy, as A2C (QA: frappe-common's PostgreSQL); the chart's
 #     dbInit makes role `sandbox` and database sandbox_db_oan as postgres, with the password in Secret
 #     oan-frappe-common-db of this namespace (install/frappe-db-secret.sh);
 #   - web image: QA's has QA's API address inlined at build time (NEXT_PUBLIC_API_BASE_URL), so the sandbox runs its
-#     own build of the same commit with https://sandbox-platform-oan.ati.gov.et/oan: tag 1.0.0-staging.3-ati-sandbox
-#     (built 2026-12-15 with the Jenkinsfile's build arguments, pushed to the same ECR repository). The API image is
+#     own build of the same commit with https://sandbox-oan.ati.gov.et/oan: tag 1.0.0-staging.7-ati-sandbox
+#     (built 2026-12-18 on the Mac under Docker's Rosetta, the Jenkinsfile's build arguments, same ECR repository). The API image is
 #     QA's, unchanged;
 #   - route: Istio VirtualService on istio-system/oan (QA: APISIX is its edge);
 #   - images from the private ECR: ecr-creds (ati-platform's ecr.namespaces + the default ServiceAccount).
-# As on QA, Keycloak and the APISIX sync are off: local sign-in, API-key partner auth (see QA's file for turning them on).
+# As on QA: Keycloak off (local sign-in, API-key partner auth); the APISIX route sync ON (QA turned it on by staging.7),
+# reading routes with APISIX's viewer key: GATEWAY_ADMIN_TOKEN in oan-sandbox-secrets, copied in the cluster from
+# api6-gateway/apisix-admin-credentials key `viewer` (never printed); install/sandbox-platform.sh checks it is there.
 global:
-  hostname: sandbox-platform-oan.ati.gov.et
+  hostname: sandbox-oan.ati.gov.et
 config:
   appEnv: sandbox
   debug: false
@@ -27,7 +30,7 @@ config:
   gateway:
     enabled: true
     sync:
-      enabled: false
+      enabled: true
       type: apisix
       adminUrl: http://apisix-admin.api6-gateway.svc.cluster.local:9180
     appSync:
@@ -49,7 +52,7 @@ config:
 secret:
   name: oan-sandbox-secrets
   create: true
-  operatorKeys: []
+  operatorKeys: [GATEWAY_ADMIN_TOKEN]
 dbInit:
   enabled: true
   adminUser: postgres
@@ -59,19 +62,16 @@ api:
   enabled: true
   image:
     repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/eoan/sandbox-platform/oan-sandbox-api
-    tag: 1.0.0-staging.3
-    digest: sha256:c647b1cd2083bb6ed2a646b445eb06289ffc8451f711678cfcc2c6f092c11382
+    tag: 1.0.0-staging.7
+    digest: sha256:e98feb7d106ba94dbee8780c088bab51f9a107d20dbd36e337fd1c92da51cf19
   imagePullSecrets: [{name: ecr-creds}]
-# Web + route: OFF until the sandbox build of the web image is in ECR (2026-12-16: the Mac's amd64 build needs
-# Docker's Rosetta). Then: enabled true on both, digest of the pushed tag, and run install/sandbox-platform.sh again.
-# The chart allows the route only with both api and web on.
 web:
-  enabled: false
+  enabled: true
   image:
     repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/eoan/sandbox-platform/oan-sandbox-web
-    tag: 1.0.0-staging.3-ati-sandbox
-    digest: ""
+    tag: 1.0.0-staging.7-ati-sandbox
+    digest: sha256:00683ee7995f50c7f72441bd9cece9027c52570100cf96df3074406dc21219e9
   imagePullSecrets: [{name: ecr-creds}]
 virtualService:
-  enabled: false
+  enabled: true
   gateway: istio-system/oan

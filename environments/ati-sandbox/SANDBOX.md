@@ -112,23 +112,29 @@ hosts/pg/apply.sh sandbox-db check $A ati          # from environments/ati-sandb
     - Checks: db-check (Commons, router, farmer) through PgBouncer; 41 names answer through nginx with the certificate;
       real API routes 401; VM 25 % CPU, 62 % RAM.
 
-## Sandbox platform (2026-12-16)
+## Sandbox platform (2026-12-16/18)
 
-18. github.com/Centre-for-Open-Societal-Systems/sandbox-platform, chart oan-sandbox 1.0.0-staging.3 (oan-helm staging
-    channel, pin `oan-sandbox.chart`), release `oan-sandbox` in namespace **`sandbox-platform`**, address
-    https://sandbox-platform-oan.ati.gov.et (API under /oan). Not in prod; values are QA's (sandbox-platform
-    `helm/environments/staging/oan-sandbox.yaml`) with the sandbox's database (service-db, the chart's dbInit makes
-    `sandbox_db_oan` + role `sandbox`), the istio-system/oan route and ECR pull secrets: `values/oan-sandbox.yaml`,
-    `install/sandbox-platform.sh`. Namespace in ati-platform's ecr.namespaces (revision 5).
-    - **API deployed** (revision 1): `/oan/health` 200, database up; the chart made Secret oan-sandbox-secrets.
-    - **Web + route pending**: the web image has its API address inlined at build time (NEXT_PUBLIC_API_BASE_URL), so
-      QA's image would call sandbox.qa.oanstaging.com. A build of the same commit (22557dc) with the sandbox's address
-      goes to ECR as `oan-sandbox-web:1.0.0-staging.3-ati-sandbox` (Jenkinsfile build arguments). The Mac's QEMU amd64
-      emulation crashed in Next.js; waiting for Docker Desktop's Rosetta. Then: web.enabled + virtualService.enabled +
-      the digest in values/oan-sandbox.yaml, install/sandbox-platform.sh again. The chart allows the route only with
-      both api and web on.
-    - Long term: an ATI-sandbox target in sandbox-platform's Jenkinsfile would build this image on Jenkins' amd64
-      agents (their repo, their call); deployment stays a pull from here (Jenkins cannot reach ATI's network).
+18. github.com/Centre-for-Open-Societal-Systems/sandbox-platform, **the latest staging build, as on
+    https://sandbox.qa.oanstaging.com**: chart oan-sandbox **1.0.0-staging.7** (oan-helm staging channel, source
+    9d5a29b = the staging branch head on 2026-12-18, pin `oan-sandbox.chart`), release `oan-sandbox` in namespace
+    **`sandbox-platform`**, address **https://sandbox-oan.ati.gov.et** (API under /oan; the user's name). Not in prod;
+    values are QA's at 9d5a29b (`helm/environments/staging/oan-sandbox.yaml`) with the sandbox's database (service-db;
+    the chart's dbInit makes `sandbox_db_oan` + role `sandbox`), the istio-system/oan route and ECR pull secrets:
+    `values/oan-sandbox.yaml`, `install/sandbox-platform.sh`. As on QA: Keycloak off, the APISIX route sync ON
+    (GATEWAY_ADMIN_TOKEN = the sandbox APISIX's `viewer` key, copied in the cluster from
+    api6-gateway/apisix-admin-credentials; the install script checks secret.operatorKeys like QA's deploy-cluster.sh).
+    - Web image: the API address is inlined at build time, so QA's image would call sandbox.qa.oanstaging.com. Rebuilt
+      from 9d5a29b with the Jenkinsfile's arguments and `NEXT_PUBLIC_API_BASE_URL=https://sandbox-oan.ati.gov.et/oan`,
+      on the Mac under Docker Desktop's Rosetta (QEMU crashed in Next.js; Rosetta needed a Docker restart to take
+      effect), pushed as `eoan/sandbox-platform/oan-sandbox-web:1.0.0-staging.7-ati-sandbox`
+      (sha256:00683ee7...); checked: linux/amd64, the sandbox address in the build, no QA address. The API image is
+      QA's staging.7, unchanged.
+    - Revision 2 `deployed` (revision 1 was staging.3, API only): API + web running, `/` 200 ("Open Agri Net —
+      Developer Sandbox"), `/oan/health` 200 with the database up, certificate valid; CoreDNS pattern now also covers
+      `sandbox-oan` (no middle part).
+    - Next staging release: build its web image the same way (new tag), set both digests and the chart pin, re-run
+      install/sandbox-platform.sh. Long term an ATI-sandbox target in sandbox-platform's Jenkinsfile would do the build
+      on Jenkins' amd64 agents (their repo, their call); deployment stays a pull from here.
 
 ## Open
 
